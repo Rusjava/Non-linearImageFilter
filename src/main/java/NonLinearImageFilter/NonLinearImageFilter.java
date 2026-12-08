@@ -46,7 +46,6 @@ import java.awt.image.DataBuffer;
 import java.awt.image.WritableRaster;
 import java.io.BufferedReader;
 import java.io.EOFException;
-import javax.media.MediaLocator;
 
 import java.io.File;
 import java.io.FileReader;
@@ -66,6 +65,7 @@ import static java.util.Comparator.comparingDouble;
 import java.util.List;
 
 import javax.swing.JComponent;
+import javax.swing.JTextField;
 import javax.swing.ButtonGroup;
 import javax.swing.JRadioButton;
 import javax.swing.JPanel;
@@ -106,7 +106,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             anisotropy = 0, iterationCoefficient = 0.5;
     private boolean nonLinearFlag = false, working = false, maskworking = false;
     private CrankNicholson2D comp;
-    private final Map defaults;
+    private final Map<JTextField, String> defaults;
     private SwingWorker<Void, Void> worker;
     private ArrayList<double[][]> dataList;
     private double[][] maskdata;
@@ -120,17 +120,17 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private final JComboBox<String> funcBox;
     private final ResourceBundle bundle;
     private final FileFilter[] imagefilters, textfilters;
-    private int frameRate = 10, videoFormat = 0;
+    private int frameRate = 10;
     private final int[] bitnesses = new int[]{8, 16, 32};
     private final double[] nonLinearCoefs = new double[]{30, 1e4, 1e8};
     private File imageRFile = null, imageWFile = null, videoWFile = null, textWFile = null, textRFile = null;
-    private final DoubleFunction[] funcs;
+    private final DoubleFunction<Double>[] funcs;
     private static final int NUMPOINTS = 100;
 
     public NonLinearImageFilter() {
         this.threadNumber = Runtime.getRuntime().availableProcessors();
         this.imageList = new ArrayList<>();
-        this.defaults = new HashMap();
+        this.defaults = new HashMap<>();
         this.imageParam = new ImageParam();
         this.xsizeField = MyTextUtilities.getIntegerFormattedTextField(300, 2, 10000);
         this.ysizeField = MyTextUtilities.getIntegerFormattedTextField(200, 2, 10000);
@@ -983,47 +983,49 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     }//GEN-LAST:event_jMenuItemImageOptionsActionPerformed
 
     private void jMenuItemSaveVideoActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemSaveVideoActionPerformed
-        // Saving the image sequence as a video file
-        int width = ((ImageComponent) imageList.get(0)).getImage().getWidth();
-        int height = ((ImageComponent) imageList.get(0)).getImage().getHeight();
+        // Saving the image sequence as an MP4 video file.
         JPanel saveVideoPanel = new JPanel();
-        JPanel innerPanel1 = new JPanel();
-        JPanel innerPanel2 = new JPanel();
         saveVideoPanel.setLayout(new BoxLayout(saveVideoPanel, BoxLayout.PAGE_AXIS));
-        innerPanel1.add(new JLabel(bundle.getString("FRAME RATE LABEL")));
-        innerPanel1.add(frameRateField);
-        saveVideoPanel.add(innerPanel1);
-        JComboBox<String> box = new JComboBox<>();
-        box.addItem(bundle.getString("VIDEO FORMAT 1"));
-        box.addItem(bundle.getString("VIDEO FORMAT 2"));
-        innerPanel2.add(box);
-        saveVideoPanel.add(innerPanel2);
-        /*
-         * Create file and format choosing dialog
-         */
+        saveVideoPanel.add(new JLabel(bundle.getString("FRAME RATE LABEL")));
+        saveVideoPanel.add(frameRateField);
+
         JFileChooser fo = new JFileChooser(videoWFile);
         fo.setDialogTitle(bundle.getString("VIDEO SAVE DIALOG TITLE"));
-        fo.addChoosableFileFilter(new FileNameExtensionFilter("avi", "avi"));
-        fo.addChoosableFileFilter(new FileNameExtensionFilter("quicktime", "mov"));
+        fo.addChoosableFileFilter(new FileNameExtensionFilter("MP4 video", "mp4"));
         fo.setAcceptAllFileFilterUsed(false);
         fo.setAccessory(saveVideoPanel);
         int ans = fo.showSaveDialog(this);
-        /*
-         * Saving uncompressed avi or QuickTime video
-         */
+
         if (ans == JFileChooser.APPROVE_OPTION) {
             frameRate = (Integer) frameRateField.getValue();
-            videoFormat = box.getSelectedIndex();
-            try {
-                videoWFile = fo.getSelectedFile();
-                MediaLocator mc = new MediaLocator(videoWFile.toURL());
-                ImagesToMovie imageToMovie = new ImagesToMovie();
-                imageToMovie.doIt(width, height, frameRate, imageList, mc, videoFormat);
-            } catch (IOException ex) {
-                JOptionPane.showMessageDialog(null,
-                        bundle.getString("IO ERROR DIALOG TITLE"),
-                        bundle.getString("IO ERROR DIALOG"), JOptionPane.ERROR_MESSAGE);
+            videoWFile = fo.getSelectedFile();
+            List<ImageComponent> frames = new ArrayList<>();
+            for (JComponent component : imageList) {
+                frames.add((ImageComponent) component);
             }
+            // Encoding runs off the event-dispatch thread so the UI stays responsive.
+            SwingWorker<Boolean, Void> videoWorker = new SwingWorker<>() {
+                @Override
+                protected Boolean doInBackground() {
+                    return new ImagesToMovie().doIt(frames, videoWFile, frameRate);
+                }
+
+                @Override
+                protected void done() {
+                    boolean success = false;
+                    try {
+                        success = get();
+                    } catch (InterruptedException | ExecutionException ex) {
+                        success = false;
+                    }
+                    if (!success) {
+                        JOptionPane.showMessageDialog(NonLinearImageFilter.this,
+                                bundle.getString("IO SAVE ERROR DIALOG TITLE"),
+                                bundle.getString("IO ERROR DIALOG"), JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            };
+            videoWorker.execute();
         }
     }//GEN-LAST:event_jMenuItemSaveVideoActionPerformed
 
@@ -1177,14 +1179,16 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private void jButtonSegmentActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButtonSegmentActionPerformed
         // Displaying mask selection box:
         //Getting the maximum pixel value
-        int maxImageValue = ((ImageComponent) imageList
+        long maxImageValue = ((ImageComponent) imageList
                 .get((int) (sliderposition * (imageList.size() - 1) / 100.0))).getMaxValue();
-        //Setting up the mask slider
-        maskSlider.setMaximum((int) Math.pow(10, (int) Math.log10(maxImageValue) + 1));
-        maskSlider.setMajorTickSpacing(((int) Math.pow(10, (int) Math.log10(maxImageValue))) * 5);
+        //Setting up the mask slider. The slider is int-based, so clamp the upper
+        //bound for 32-bit images whose maximum exceeds Integer.MAX_VALUE.
+        int sliderMax = (int) Math.min(maxImageValue, Integer.MAX_VALUE);
+        maskSlider.setMaximum(sliderMax);
+        maskSlider.setMajorTickSpacing(Math.max(1, sliderMax / 5));
         maskSlider.setPaintTicks(true);
         maskSlider.setPaintLabels(true);
-        maskSlider.setValue(maxImageValue / 2);
+        maskSlider.setValue(sliderMax / 2);
         maskSlider.addChangeListener(this::maskSliderChanged);
 
         //Disabling segmentation button and menu
@@ -1286,6 +1290,15 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             textRFile = fo.getSelectedFile();
             //Calling the image reading function
             pixelData = readTextImageFile(textRFile, columnNumber, imageParam);
+            // The mask has to be produced first with "Segment" and must match
+            // the loaded image, otherwise applying it would read stale data.
+            if (maskdata == null || maskdata.length != pixelData.length
+                    || maskdata[0].length != pixelData[0].length) {
+                JOptionPane.showMessageDialog(this,
+                        bundle.getString("NO MASK DIALOG"),
+                        bundle.getString("NO MASK DIALOG TITLE"), JOptionPane.ERROR_MESSAGE);
+                return;
+            }
             //Creating arrays for masked images
             data1 = new double[pixelData.length][pixelData[0].length];
             data2 = new double[pixelData.length][pixelData[0].length];
@@ -1618,42 +1631,43 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
      * @return
      */
     private double findOptimalThreshold(double[][] data0, double posmax) {
-        double average1, average2, averagesq1, averagesq2, tmp, pos = 0, delta = posmax / (NUMPOINTS - 1);
-        int counter;
         int size = data0.length * data0[0].length;
+        // Threshold candidates are spaced uniformly on [0, posmax]; the k-th
+        // candidate is exactly k*delta, covering both endpoints.
+        double delta = posmax / (NUMPOINTS - 1);
         double[] results = new double[NUMPOINTS];
         for (int k = 0; k < NUMPOINTS; k++) {
-            counter = 0;
-            average1 = 0;
-            average2 = 0;
-            averagesq1 = 0;
-            averagesq2 = 0;
+            double pos = k * delta;
+            double sum1 = 0, sum2 = 0, sumsq1 = 0, sumsq2 = 0;
+            int counter = 0;
             for (int i = 0; i < data0.length; i++) {
                 for (int j = 0; j < data0[0].length; j++) {
-                    tmp = data0[i][j];
-                    if (data0[i][j] > pos) {
-                        average1 += tmp;
-                        averagesq1 += tmp * tmp;
+                    double tmp = data0[i][j];
+                    if (tmp > pos) {
+                        sum1 += tmp;
+                        sumsq1 += tmp * tmp;
                         counter++;
                     } else {
-                        average2 += tmp;
-                        averagesq2 += tmp * tmp;
+                        sum2 += tmp;
+                        sumsq2 += tmp * tmp;
                     }
                 }
             }
-            pos += delta;
-            average1 /= counter;
-            average2 /= size - counter;
-            averagesq1 /= counter;
-            averagesq2 /= size - counter;
-            tmp = Math.sqrt(averagesq1 - average1 * average1)
-                    + Math.sqrt(averagesq2 - average2 * average2);
-            results[k] = Double.isNaN(tmp) ? 1e32 : tmp;
+            // Sum of the within-class standard deviations; clamp the variance so
+            // rounding errors cannot make the square root argument negative.
+            double sigma1 = counter > 0
+                    ? Math.sqrt(Math.max(0.0, sumsq1 / counter - Math.pow(sum1 / counter, 2)))
+                    : 0.0;
+            double sigma2 = size - counter > 0
+                    ? Math.sqrt(Math.max(0.0, sumsq2 / (size - counter) - Math.pow(sum2 / (size - counter), 2)))
+                    : 0.0;
+            results[k] = sigma1 + sigma2;
         }
-        //Looking for the index corresponding to the minimal relative error
-        int minIndex = IntStream.range(0, NUMPOINTS - 1).boxed()
+        // Look for the threshold index minimising the sum of standard deviations,
+        // considering every candidate including the last one.
+        int minIndex = IntStream.range(0, NUMPOINTS).boxed()
                 .min(comparingDouble(s -> results[s])).get();
-        return delta * minIndex;
+        return minIndex * delta;
     }
 
     /**
@@ -1685,7 +1699,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
                     /*
                      * Create an Writableraster from the existing color model and fill it with pixels
                      */
-                    for (int i = 0; i < ysize - 1; i++) {
+                    for (int i = 0; i < ysize; i++) {
                         System.arraycopy(ar[i], 0, pixels, i * xsize, xsize);
                     }
                     WritableRaster raster = cm.createCompatibleWritableRaster(xsize, ysize);

@@ -377,10 +377,12 @@ public class ImageComponent extends JComponent {
             // Note that getNormalizedComponents returns non-premultiplied values
             float[] norm = getNormalizedComponents(inData, null, 0);
             ColorSpace cs = getColorSpace();
-            float[] rgb = cs.toRGB(norm);
             if (cs.getType() == ColorSpace.TYPE_GRAY) {
-                return (int) (norm[idx] * 255.0f + 0.5f);
+                // A gray image has a single component; every RGB channel maps to
+                // it, so index 0 is used regardless of the requested channel.
+                return (int) (norm[0] * 255.0f + 0.5f);
             } else {
+                float[] rgb = cs.toRGB(norm);
                 // Not CS_sRGB, CS_LINEAR_RGB, or any TYPE_GRAY ICC_ColorSpace
                 return (int) (rgb[idx] * 255.0f + 0.5f);
             }
@@ -439,11 +441,20 @@ public class ImageComponent extends JComponent {
     }
 
     /**
-     * Return the maximum pixel value
+     * Return the maximum pixel value, treating pixel samples as unsigned so
+     * that 32-bit images with values above {@code 2^31 - 1} are reported
+     * correctly instead of as negative numbers.
      *
-     * @return
+     * @return the maximum pixel value
      */
-    public int getMaxValue() {
-        return Arrays.stream(pixels).max().getAsInt();
+    public long getMaxValue() {
+        long max = 0;
+        for (int pixel : pixels) {
+            long value = pixel & 0xffffffffL;
+            if (value > max) {
+                max = value;
+            }
+        }
+        return max;
     }
 }

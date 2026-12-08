@@ -38,7 +38,13 @@ public class CrankNicholson2D {
 
     private final double[] bConditionCoef;
     private final double diffCoefFactor;
-    private final double nonLinearFactor;
+    /**
+     * Inverse square of the non-linear coefficient: {@code 1 / nonLinearCoef^2}.
+     * <p>The diffusion coefficient is {@code D0 * f(|grad u|^2 / sigma^2)}, where
+     * {@code sigma} is the user-supplied non-linear coefficient, so the stored
+     * factor is the inverse of its square.</p>
+     */
+    private final double invNonLinearCoefSq;
     private final double anisotropyFactor;
     protected final double eps;
     private final ExecutorService exc;
@@ -67,7 +73,7 @@ public class CrankNicholson2D {
             double iterationCoefficient, DoubleFunction<Double> f) {
         this.bConditionCoef = Arrays.copyOfRange(bConditionCoef, 0, 3);
         this.diffCoefFactor = diffCoef;
-        this.nonLinearFactor = 1 / Math.pow(nonLinearCoef, 2);
+        this.invNonLinearCoefSq = 1 / Math.pow(nonLinearCoef, 2);
         this.anisotropyFactor = anisotropy;
         this.eps = precision;
         this.exc = Executors.newFixedThreadPool(threadNumber);
@@ -101,7 +107,7 @@ public class CrankNicholson2D {
                 for (int k = 2; k < xsize - 2; k++) {
                     double tm = diffCoefFactor
                             * f.apply((Math.pow(data[ind[0]][k + 1] - data[ind[0]][k - 1], 2) / (1 - anisotropyFactor)
-                                    + Math.pow(data[ind[0] + 1][k] - data[ind[0] - 1][k], 2) * (1 - anisotropyFactor)) * nonLinearFactor);
+                                    + Math.pow(data[ind[0] + 1][k] - data[ind[0] - 1][k], 2) * (1 - anisotropyFactor)) * invNonLinearCoefSq);
                     diffCoef[ind[0]][k] = new Double(tm).isNaN() ? 0 : tm;
                 }
                 lt.countDown();
@@ -151,15 +157,18 @@ public class CrankNicholson2D {
             result = new double[data[0].length];
             for (int i = 2; i < size - 2; i++) {
                 double tm = diffCoefFactor
-                        * f.apply(Math.pow(data[index][i + 1] - data[index][i - 1], 2) * nonLinearFactor * factor);
+                        * f.apply(Math.pow(data[index][i + 1] - data[index][i - 1], 2) * invNonLinearCoefSq * factor);
                 result[i] = new Double(tm).isNaN() ? 0 : tm;
             }
         } else {
             size = data.length;
             result = new double[size];
             for (int i = 2; i < size - 2; i++) {
+                // Use the configured non-linear function f here as well, so the
+                // boundary columns honour the selected function instead of always
+                // using the exponential one.
                 double tm = diffCoefFactor
-                        * Math.exp(-Math.pow(data[i + 1][index] - data[i - 1][index], 2) * nonLinearFactor * factor);
+                        * f.apply(Math.pow(data[i + 1][index] - data[i - 1][index], 2) * invNonLinearCoefSq * factor);
                 result[i] = new Double(tm).isNaN() ? 0 : tm;
             }
         }
@@ -340,9 +349,10 @@ public class CrankNicholson2D {
                     rs[ind[0]] = exc.submit(new AxThread(getColumn(ind[0], result), bCond, getColumn(ind[0], oldDiffCoef),
                             getColumn(ind[0], newDiffCoef), lt1));
                 } catch (RejectedExecutionException ex) {
-                    return;
+                    // The executor is shutting down; the column stays uncomputed.
+                } finally {
+                    lt1.countDown();
                 }
-                lt1.countDown();
             });
         }
         lt1.await();
@@ -359,14 +369,25 @@ public class CrankNicholson2D {
     }
 
     /**
-     * 1D linear iteration by one step. Trigonal matrix reversion.
+     * One Crank-Nicolson step of the 1D diffusion equation along a single
+     * line, solved by tridiagonal (Thomas) reversion.
+     *
+     * <p>The discretisation is {@code d/dt u = d/dx (D(x) d/dx u)}. For the
+     * interior node {@code m}, with the half-step conductances
+     * {@code a = (D[m]+D[m+1])/2} and {@code b = (D[m-1]+D[m])/2}, the implicit
+     * system row is {@code a*u[m+1] - (a+b+1)*u[m] + b*u[m-1] = -d}, where
+     * {@code d} is assembled from the previous time level ({@code coefOld},
+     * {@code data}). The boundary condition is the Robin form
+     * {@code bConditionCoef[0]*u' + bConditionCoef[1]*u = bConditionCoef[2]*g};
+     * with the default coefficients {@code {-1, 0, 1}} and {@code bSum = 0} this
+     * reduces to the homogeneous Neumann condition {@code u' = 0} (zero flux).</p>
      *
      * @param data initial data
      * @param bSum two-member array containing boundary condition values at two
      * boundaries
      * @param coefOld the values of diffusion coefficient from the previous step
      * @param coef the iterated values of diffusion coefficient
-     * @return
+     * @return the updated line
      * @throws java.lang.InterruptedException
      */
     protected double[] iterateLinear1D(double[] data, double[] bSum, double[] coefOld,
@@ -403,6 +424,10 @@ public class CrankNicholson2D {
             p[m] = -a * factor;
             q[m] = (d + b * q[m - 1]) * factor;
         }
+        // Close the system at the upper boundary. The loop above leaves `d`
+        // holding its value from the last interior node (m = size - 2), which
+        // is reused here together with the Robin boundary coefficients to
+        // obtain result[size - 1] directly.
         result[size - 1] = (bSum[1] * (coef[size - 3] + coef[size - 2]) / 2 + bConditionCoef[0] * d - q[size - 2]
                 * (bConditionCoef[1] * (coef[size - 3] + coef[size - 2]) / 2
                 + bConditionCoef[0] * (coef[size - 2] + (coef[size - 3] + coef[size - 1]) / 2 + 1)))
@@ -503,11 +528,15 @@ public class CrankNicholson2D {
 
         @Override
         public double[] call() throws InterruptedException {
-            double[] res = iterateLinear1D(arg1, arg2, arg3, arg4);
-            if (lt != null) {
-                lt.countDown();
+            try {
+                return iterateLinear1D(arg1, arg2, arg3, arg4);
+            } finally {
+                // Always release the latch, even when the worker thread is
+                // interrupted, so the awaiting thread cannot deadlock.
+                if (lt != null) {
+                    lt.countDown();
+                }
             }
-            return res;
         }
 
     }
