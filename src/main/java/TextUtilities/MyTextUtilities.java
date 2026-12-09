@@ -18,10 +18,8 @@ package TextUtilities;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
-import java.util.Map;
 
 import javax.swing.JFormattedTextField;
-import javax.swing.JTextField;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.InternationalFormatter;
 import javax.swing.text.NumberFormatter;
@@ -38,44 +36,6 @@ import javax.swing.text.NumberFormatter;
 public final class MyTextUtilities {
 
     private MyTextUtilities() {
-    }
-
-    /**
-     * Validates the value typed into a text field against the supplied bounds
-     * and parses it as a double. On an empty, non-numeric, or out-of-bounds
-     * value the previous (or default) text is restored and returned.
-     *
-     * @param min        minimal accepted value
-     * @param max        maximal accepted value
-     * @param field      the text field
-     * @param str        default value shown on the first use
-     * @param oldStrings map remembering the last valid text per field
-     * @return the entered value, or the remembered/default value on error
-     */
-    public static Double TestValueWithMemory(double min, double max, JTextField field,
-            String str, Map<JTextField, String> oldStrings) {
-        String newStr = field.getText();
-        if (newStr.isEmpty()) {
-            return 0.0;
-        }
-        String oldStr = oldStrings.get(field);
-        if (oldStr == null) {
-            oldStr = str;
-            oldStrings.put(field, str);
-        }
-        double value;
-        try {
-            value = Double.parseDouble(newStr);
-        } catch (NumberFormatException e) {
-            field.setText(oldStr);
-            return Double.valueOf(oldStr);
-        }
-        if (value < min || value > max) {
-            field.setText(oldStr);
-            return Double.valueOf(oldStr);
-        }
-        oldStrings.replace(field, newStr);
-        return value;
     }
 
     /**

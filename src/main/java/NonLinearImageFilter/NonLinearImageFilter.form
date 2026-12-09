@@ -371,7 +371,8 @@
                     </Property>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JFormattedTextField" name="jTextFieldDiffCoef"/>
+                <Component class="javax.swing.JFormattedTextField" name="jTextFieldDiffCoef">
+                </Component>
                 <Component class="javax.swing.JLabel" name="jLabelNonlinear">
                   <Properties>
                     <Property name="text" type="java.lang.String" editor="org.netbeans.modules.i18n.form.FormI18nStringEditor">
@@ -379,7 +380,8 @@
                     </Property>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JFormattedTextField" name="jTextFieldNonlinear"/>
+                <Component class="javax.swing.JFormattedTextField" name="jTextFieldNonlinear">
+                </Component>
                 <Component class="javax.swing.JLabel" name="jLabelNSteps">
                   <Properties>
                     <Property name="text" type="java.lang.String" editor="org.netbeans.modules.i18n.form.FormI18nStringEditor">
@@ -387,7 +389,8 @@
                     </Property>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JFormattedTextField" name="jTextFieldNSteps"/>
+                <Component class="javax.swing.JFormattedTextField" name="jTextFieldNSteps">
+                </Component>
               </SubComponents>
             </Container>
             <Container class="javax.swing.JPanel" name="jPanelAction">

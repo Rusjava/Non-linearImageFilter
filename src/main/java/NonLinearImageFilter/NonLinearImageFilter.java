@@ -97,8 +97,8 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private final ImageParam imageParam;
     private ArrayList<JComponent> imageList;
     private ImageComponent iImage = null;
-    private int nSteps = 10, threadNumber, sliderposition = 50, columnNumber = 7,
-            segxsize=240, segysize=160;
+    private int nSteps = 10, threadNumber, sliderposition = 50, columnNumber = 7;
+    private final int segxsize=240, segysize=160;
     private double precision = 1e-10, diffCoef = 0.3, nonLinearCoef = 500,
             anisotropy = 0, iterationCoefficient = 0.5;
     private boolean nonLinearFlag = false, working = false, maskworking = false;
