@@ -116,10 +116,12 @@
                     </BorderPane>
                 </TitledPane>
                 <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelControls.border.title">
-                    <HBox alignment="CENTER">
-                        <Slider fx:id="imagesSlider" orientation="VERTICAL" min="0" max="100" value="0"
-                                blockIncrement="1" showTickMarks="true" showTickLabels="true"/>
-                    </HBox>
+                    <BorderPane>
+                        <center>
+                            <Slider fx:id="imagesSlider" orientation="VERTICAL" min="0" max="100" value="0"
+                                    maxWidth="60" blockIncrement="1" showTickMarks="true" showTickLabels="true"/>
+                        </center>
+                    </BorderPane>
                 </TitledPane>
             </HBox>
         </VBox>

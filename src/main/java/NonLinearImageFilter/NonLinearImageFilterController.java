@@ -143,10 +143,9 @@ public final class NonLinearImageFilterController {
         imagesSlider.setDisable(true);
         imageButton.setDisable(false);
 
-        // Make the vertical slider match the height of the image pane.
-        imagesSlider.minHeightProperty().bind(imagePane.heightProperty());
-        imagesSlider.prefHeightProperty().bind(imagePane.heightProperty());
-        imagesSlider.maxHeightProperty().bind(imagePane.heightProperty());
+        // Allow the slider to stretch vertically so it fills its pane (the
+        // BorderPane center resizes it to match the image pane's height).
+        imagesSlider.setMaxHeight(Double.MAX_VALUE);
 
         // Scale the image to fit its pane while preserving the aspect ratio.
         // A plain fitWidth/fitHeight binding creates a circular layout
