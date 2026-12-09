@@ -25,7 +25,7 @@ import java.util.List;
 import org.jcodec.api.awt.AWTSequenceEncoder;
 
 /**
- * Encodes a sequence of {@link ImageComponent} frames into an MP4 video.
+ * Encodes a sequence of grayscale pixel matrices into an MP4 video.
  *
  * <p>This replaces the previous Java Media Framework (JMF) based implementation,
  * which is obsolete and does not run on modern JDKs. JCodec's
@@ -39,24 +39,24 @@ public final class ImagesToMovie {
     /**
      * Encodes the supplied images as an MP4 video.
      *
-     * @param images    the frames to encode
+     * @param images    the frames to encode, as grayscale pixel matrices
      * @param output    destination file (an {@code .mp4} extension is appended if
      *                  missing)
      * @param frameRate frames per second
+     * @param bitNumber the bit depth of the pixel values
      * @return true on success, false on failure
      */
-    public boolean doIt(List<ImageComponent> images, File output, int frameRate) {
+    public boolean doIt(List<double[][]> images, File output, int frameRate, int bitNumber) {
         if (images == null || images.isEmpty()) {
             return false;
         }
         File target = ensureMp4Extension(output);
-        int bitDepth = images.get(0).getImage().getColorModel().getComponentSize(0);
-        double maxValue = (1L << bitDepth) - 1;
+        double maxValue = (1L << bitNumber) - 1;
         AWTSequenceEncoder encoder = null;
         try {
             encoder = AWTSequenceEncoder.createSequenceEncoder(target, frameRate);
-            for (ImageComponent component : images) {
-                encoder.encodeImage(to8BitGray(component.getPixelData(), maxValue));
+            for (double[][] data : images) {
+                encoder.encodeImage(to8BitGray(data, maxValue));
             }
             return true;
         } catch (IOException e) {

@@ -15,9 +15,10 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Target an LTS release so the packaged app runs on Java 17+. -->
-        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.release>26</maven.compiler.release>
         <jcodec.version>0.2.5</jcodec.version>
         <junit.version>5.11.4</junit.version>
+        <javafx.version>26.0.2</javafx.version>
     </properties>
 
     <build>
@@ -31,7 +32,7 @@
                         <manifest>
                             <addClasspath>true</addClasspath>
                             <classpathPrefix>lib/</classpathPrefix>
-                            <mainClass>NonLinearImageFilter.NonLinearImageFilter</mainClass>
+                            <mainClass>NonLinearImageFilter.Launcher</mainClass>
                         </manifest>
                         <manifestEntries>
                             <Implementation-Title>Non-linear image filter</Implementation-Title>
@@ -66,6 +67,22 @@
     </build>
 
     <dependencies>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-fxml</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <!-- SwingNode (help viewer) and SwingFXUtils (TIFF loading). -->
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-swing</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
         <dependency>
             <!-- Video encoding; replaces the obsolete Java Media Framework (JMF). -->
             <groupId>org.jcodec</groupId>

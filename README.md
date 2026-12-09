@@ -8,9 +8,12 @@ alternating-direction-implicit scheme with a gradient-dependent diffusion
 coefficient), and then segments the result by thresholding into intracellular
 and intercellular regions with summary statistics.
 
+The user interface is built with JavaFX and FXML (editable in Scene Builder);
+the numerical core is plain Java and independent of the UI toolkit.
+
 ## Requirements
 
-- Java 17 or newer.
+- Java 26 or newer.
 
 ## Building
 
@@ -23,8 +26,8 @@ mvnw clean package
 This produces:
 
 - `target/Non-linearImageFilter.jar` - the application,
-- `target/lib/` - the runtime dependencies (JCodec), referenced from the
-  manifest `Class-Path`.
+- `target/lib/` - the runtime dependencies (JavaFX, JCodec), referenced from
+  the manifest `Class-Path`.
 
 On Windows use `mvnw.cmd` instead of `mvnw`.
 
@@ -40,10 +43,22 @@ For the Russian interface, pass `ru` as the first argument:
 java -jar target/Non-linearImageFilter.jar ru
 ```
 
+## Editing the interface
+
+The main window is defined by
+`src/main/resources/NonLinearImageFilter/NonLinearImageFilter.fxml` and driven
+by `NonLinearImageFilterController`. Open the FXML file in Gluon Scene Builder
+to edit the layout visually.
+
+Two CSS themes are bundled: `theme-light.css` and `theme-dark.css`. They can be
+switched at run time from the `Options -> Theme` menu.
+
 ## Notes
 
 - Video export writes H.264 MP4 using JCodec, replacing the obsolete Java
   Media Framework (JMF).
+- The in-application help is rendered with a Swing `JTextPane` embedded in a
+  JavaFX `SwingNode`, so the original HTML help is reused unchanged.
 - The non-linear coefficient is the scale `sigma` of the gradient in the
   diffusion coefficient `D0 * f(|grad u|^2 / sigma^2)`; the configured
   non-linear function `f` (Lorentz or exponential) is applied uniformly,

@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.RadioMenuItem?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+        fx:controller="NonLinearImageFilter.NonLinearImageFilterController">
+    <top>
+        <MenuBar>
+            <Menu text="%NonLinearImageFilter.jMenuFile.text">
+                <MenuItem text="%NonLinearImageFilter.jMenuItemLoadImageData.text" onAction="#onLoadImageData"/>
+                <SeparatorMenuItem/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveImage.text" onAction="#onSaveImage"/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveImageData.text" onAction="#onSaveImageData"/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveVideo.text" onAction="#onSaveVideo"/>
+                <SeparatorMenuItem/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemExit.text" onAction="#onExit"/>
+            </Menu>
+            <Menu text="%NonLinearImageFilter.jMenuOptions.text">
+                <MenuItem text="%NonLinearImageFilter.jMenuItemImageOptions.text" onAction="#onImageOptions"/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemFilterOptions.text" onAction="#onFilterOptions"/>
+                <SeparatorMenuItem/>
+                <Menu text="%NonLinearImageFilter.jMenuTheme.text">
+                    <RadioMenuItem fx:id="themeLightItem" text="%NonLinearImageFilter.jRadioButtonMenuItemLight.text"
+                            onAction="#onThemeLight">
+                        <toggleGroup><ToggleGroup fx:id="themeGroup"/></toggleGroup>
+                    </RadioMenuItem>
+                    <RadioMenuItem fx:id="themeDarkItem" text="%NonLinearImageFilter.jRadioButtonMenuItemDark.text"
+                            onAction="#onThemeDark">
+                        <toggleGroup><ToggleGroup fx:id="themeGroup"/></toggleGroup>
+                    </RadioMenuItem>
+                </Menu>
+            </Menu>
+            <Menu text="%NonLinearImageFilter.jMenuTools.text">
+                <MenuItem text="%NonLinearImageFilter.jMenuItemSegment.text" onAction="#onSegment"/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemLoadSegment.text" onAction="#onLoadAndSegment"/>
+            </Menu>
+            <Menu text="%NonLinearImageFilter.jMenuHelp.text">
+                <MenuItem text="%NonLinearImageFilter.jMenuItemHelp.text" onAction="#onHelp"/>
+                <MenuItem text="%NonLinearImageFilter.jMenuItemAbout.text" onAction="#onAbout"/>
+            </Menu>
+        </MenuBar>
+    </top>
+
+    <center>
+        <VBox spacing="10" styleClass="content">
+            <HBox spacing="10">
+                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelParam.border.title">
+                    <GridPane hgap="10" vgap="6">
+                        <columnConstraints>
+                            <ColumnConstraints halignment="RIGHT"/>
+                            <ColumnConstraints minWidth="80" halignment="LEFT"/>
+                        </columnConstraints>
+                        <rowConstraints>
+                            <RowConstraints/><RowConstraints/><RowConstraints/>
+                        </rowConstraints>
+                        <Label text="%NonLinearImageFilter.jLabelDiffCoef.text" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <Spinner fx:id="diffCoefSpinner" editable="true" prefWidth="90"
+                                GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                        <Label text="%NonLinearImageFilter.jLabelNonlinear.text" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <Spinner fx:id="nonlinearSpinner" editable="true" prefWidth="90"
+                                GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                        <Label text="%NonLinearImageFilter.jLabelNSteps.text" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <Spinner fx:id="nStepsSpinner" editable="true" prefWidth="90"
+                                GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                    </GridPane>
+                </TitledPane>
+                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelAction.border.title">
+                    <VBox spacing="6">
+                        <Button fx:id="imageButton" text="%NonLinearImageFilter.jButtonImage.text"
+                                maxWidth="Infinity" onAction="#onInitialize"/>
+                        <Button fx:id="filterButton" text="%NonLinearImageFilter.jButtonStart.text"
+                                maxWidth="Infinity" onAction="#onFilter"/>
+                    </VBox>
+                </TitledPane>
+                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelSpace.border.title">
+                    <VBox spacing="6">
+                        <ProgressBar fx:id="progressBar" maxWidth="Infinity" progress="0"/>
+                        <HBox spacing="6">
+                            <CheckBox fx:id="nonLinearCheckBox"
+                                    text="%NonLinearImageFilter.jCheckBoxNonLinear.text"/>
+                            <Button fx:id="segmentButton" text="%NonLinearImageFilter.jButtonSegment.text"
+                                    onAction="#onSegment"/>
+                        </HBox>
+                    </VBox>
+                </TitledPane>
+            </HBox>
+
+            <HBox spacing="10" VBox.vgrow="ALWAYS">
+                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelImages.border.title"
+                        HBox.hgrow="ALWAYS">
+                    <BorderPane>
+                        <center>
+                            <ImageView fx:id="imageView" preserveRatio="true" smooth="true"/>
+                        </center>
+                    </BorderPane>
+                </TitledPane>
+                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelControls.border.title">
+                    <HBox alignment="CENTER">
+                        <Slider fx:id="imagesSlider" orientation="VERTICAL" min="0" max="100" value="0"
+                                blockIncrement="1" showTickMarks="true" showTickLabels="true"/>
+                    </HBox>
+                </TitledPane>
+            </HBox>
+        </VBox>
+    </center>
+
+    <bottom>
+        <HBox fx:id="statusBar" spacing="12" styleClass="status-bar">
+            <Label fx:id="bitNumberLabel"/>
+            <Label fx:id="processorsLabel"/>
+            <Label fx:id="threadsLabel"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="excTimeLabel"/>
+        </HBox>
+    </bottom>
+</BorderPane>
