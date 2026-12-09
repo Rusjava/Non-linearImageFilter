@@ -1160,7 +1160,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             //Getting selected file
             textRFile = fo.getSelectedFile();
             //Calling the image reading function
-            pixelData = readTextImageFile(textRFile, columnNumber, imageParam);
+            pixelData = readImageDataFile(textRFile, columnNumber, imageParam);
             //Creating an image from loaded data
             ImageComponent ic = new ImageComponent(pixelData,
                     new ImageComponent.Int32ComponentColorModel(CS, new int[]{imageParam.bitNumber},
@@ -1289,7 +1289,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             //Getting selected file
             textRFile = fo.getSelectedFile();
             //Calling the image reading function
-            pixelData = readTextImageFile(textRFile, columnNumber, imageParam);
+            pixelData = readImageDataFile(textRFile, columnNumber, imageParam);
             // The mask has to be produced first with "Segment" and must match
             // the loaded image, otherwise applying it would read stale data.
             if (maskdata == null || maskdata.length != pixelData.length
@@ -1411,7 +1411,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     }
 
     /**
-     * Updating image panel if the image has been changed
+     * Updating image panel if the image has changed
      *
      * @param index
      */
@@ -1439,7 +1439,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
      * @param ipar
      * @return
      */
-    private double[][] readTextImageFile(File file, int column, ImageParam ipar) {
+    private double[][] readImageDataFile(File file, int column, ImageParam ipar) {
         Scanner scan;
         String line;
         int maxrow = 0, maxcolumn = 0, tmp;
