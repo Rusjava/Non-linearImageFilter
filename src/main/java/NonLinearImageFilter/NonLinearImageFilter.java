@@ -28,8 +28,6 @@ import java.awt.image.ColorModel;
 import java.util.ResourceBundle;
 import java.util.Locale;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.concurrent.ExecutionException;
@@ -65,7 +63,6 @@ import static java.util.Comparator.comparingDouble;
 import java.util.List;
 
 import javax.swing.JComponent;
-import javax.swing.JTextField;
 import javax.swing.ButtonGroup;
 import javax.swing.JRadioButton;
 import javax.swing.JPanel;
@@ -102,11 +99,10 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private ImageComponent iImage = null;
     private int nSteps = 10, threadNumber, sliderposition = 50, columnNumber = 7,
             segxsize=240, segysize=160;
-    private double precision = 1e-10, diffCoef = 0.01, nonLinearCoef = 10000,
+    private double precision = 1e-10, diffCoef = 0.3, nonLinearCoef = 500,
             anisotropy = 0, iterationCoefficient = 0.5;
     private boolean nonLinearFlag = false, working = false, maskworking = false;
     private CrankNicholson2D comp;
-    private final Map<JTextField, String> defaults;
     private SwingWorker<Void, Void> worker;
     private ArrayList<double[][]> dataList;
     private double[][] maskdata;
@@ -130,7 +126,6 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     public NonLinearImageFilter() {
         this.threadNumber = Runtime.getRuntime().availableProcessors();
         this.imageList = new ArrayList<>();
-        this.defaults = new HashMap<>();
         this.imageParam = new ImageParam();
         this.xsizeField = MyTextUtilities.getIntegerFormattedTextField(300, 2, 10000);
         this.ysizeField = MyTextUtilities.getIntegerFormattedTextField(200, 2, 10000);
@@ -174,6 +169,10 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         });
 
         initComponents();
+        // Setting up the input restrictions on the parameter fields.
+        MyTextUtilities.changeDoubleFormattedTextField(jTextFieldDiffCoef, 0.3, 0.0, 10.0, false);
+        MyTextUtilities.changeDoubleFormattedTextField(jTextFieldNonlinear, 500.0, 1.0, Math.pow(2, 32) - 1, false);
+        MyTextUtilities.changeIntegerFormattedTextField(jTextFieldNSteps, 10, 1, 1000);
         //Disabling saving image commands and start until the images are created
         disableElemtnts();
         jButtonImage.setEnabled(true);
@@ -203,11 +202,11 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         jPanel2 = new javax.swing.JPanel();
         jPanelParam = new javax.swing.JPanel();
         jLabelDiffCoef = new javax.swing.JLabel();
-        jTextFieldDiffCoef = new javax.swing.JTextField();
+        jTextFieldDiffCoef = new javax.swing.JFormattedTextField();
         jLabelNonlinear = new javax.swing.JLabel();
-        jTextFieldNonlinear = new javax.swing.JTextField();
+        jTextFieldNonlinear = new javax.swing.JFormattedTextField();
         jLabelNSteps = new javax.swing.JLabel();
-        jTextFieldNSteps = new javax.swing.JTextField();
+        jTextFieldNSteps = new javax.swing.JFormattedTextField();
         jPanelAction = new javax.swing.JPanel();
         jButtonImage = new javax.swing.JButton();
         jButtonStart = new javax.swing.JButton();
@@ -265,45 +264,9 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
 
         jLabelDiffCoef.setText(bundle.getString("NonLinearImageFilter.jLabelDiffCoef.text")); // NOI18N
 
-        jTextFieldDiffCoef.setText("0.3");
-        jTextFieldDiffCoef.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusLost(java.awt.event.FocusEvent evt) {
-                jTextFieldDiffCoefFocusLost(evt);
-            }
-        });
-        jTextFieldDiffCoef.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jTextFieldDiffCoefActionPerformed(evt);
-            }
-        });
-
         jLabelNonlinear.setText(bundle.getString("NonLinearImageFilter.jLabelNonlinear.text")); // NOI18N
 
-        jTextFieldNonlinear.setText(bundle.getString("NonLinearImageFilter.jTextFieldNonlinear.text")); // NOI18N
-        jTextFieldNonlinear.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusLost(java.awt.event.FocusEvent evt) {
-                jTextFieldNonlinearFocusLost(evt);
-            }
-        });
-        jTextFieldNonlinear.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jTextFieldNonlinearActionPerformed(evt);
-            }
-        });
-
         jLabelNSteps.setText(bundle.getString("NonLinearImageFilter.jLabelNSteps.text")); // NOI18N
-
-        jTextFieldNSteps.setText("10");
-        jTextFieldNSteps.addFocusListener(new java.awt.event.FocusAdapter() {
-            public void focusLost(java.awt.event.FocusEvent evt) {
-                jTextFieldNStepsFocusLost(evt);
-            }
-        });
-        jTextFieldNSteps.addActionListener(new java.awt.event.ActionListener() {
-            public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jTextFieldNStepsActionPerformed(evt);
-            }
-        });
 
         javax.swing.GroupLayout jPanelParamLayout = new javax.swing.GroupLayout(jPanelParam);
         jPanelParam.setLayout(jPanelParamLayout);
@@ -687,11 +650,6 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         pack();
     }// </editor-fold>//GEN-END:initComponents
 
-    private void jTextFieldDiffCoefActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldDiffCoefActionPerformed
-        // TODO add your handling code here:
-        diffCoef = MyTextUtilities.TestValueWithMemory(0.0, 10, jTextFieldDiffCoef,
-                "0.3", defaults);
-    }//GEN-LAST:event_jTextFieldDiffCoefActionPerformed
     /**
      * Main code
      *
@@ -706,6 +664,12 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         jProgressBar.setValue(0);
         jProgressBar.setStringPainted(true);
         working = true;
+        // Reading the parameter values from the formatted fields. The formatters
+        // keep the values within the allowed ranges, so no further validation
+        // is needed here.
+        diffCoef = ((Number) jTextFieldDiffCoef.getValue()).doubleValue();
+        nonLinearCoef = ((Number) jTextFieldNonlinear.getValue()).doubleValue();
+        nSteps = ((Number) jTextFieldNSteps.getValue()).intValue();
         comp = new CrankNicholson2D(new double[]{-1, 0, 1}, diffCoef, nonLinearCoef,
                 precision, anisotropy, threadNumber, iterationCoefficient,
                 funcs[funcBox.getSelectedIndex()]);
@@ -867,36 +831,6 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         enableElemtnts();
 
     }//GEN-LAST:event_jButtonImageActionPerformed
-
-    private void jTextFieldNonlinearActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldNonlinearActionPerformed
-        // TODO add your handling code here:
-        nonLinearCoef = MyTextUtilities.TestValueWithMemory(1, Math.pow(2, 32) - 1, jTextFieldNonlinear,
-                "500", defaults);
-    }//GEN-LAST:event_jTextFieldNonlinearActionPerformed
-
-    private void jTextFieldNStepsActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jTextFieldNStepsActionPerformed
-        // TODO add your handling code here:
-        nSteps = (int) Math.round(MyTextUtilities.TestValueWithMemory(1, 1000, jTextFieldNSteps,
-                "10", defaults));
-    }//GEN-LAST:event_jTextFieldNStepsActionPerformed
-
-    private void jTextFieldDiffCoefFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_jTextFieldDiffCoefFocusLost
-        // TODO add your handling code here:
-        diffCoef = MyTextUtilities.TestValueWithMemory(0.0, 10, jTextFieldDiffCoef,
-                "0.3", defaults);
-    }//GEN-LAST:event_jTextFieldDiffCoefFocusLost
-
-    private void jTextFieldNonlinearFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_jTextFieldNonlinearFocusLost
-        // TODO add your handling code here:
-        nonLinearCoef = MyTextUtilities.TestValueWithMemory(1, Math.pow(2, 32) - 1, jTextFieldNonlinear,
-                "500", defaults);
-    }//GEN-LAST:event_jTextFieldNonlinearFocusLost
-
-    private void jTextFieldNStepsFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_jTextFieldNStepsFocusLost
-        // TODO add your handling code here:
-        nSteps = (int) Math.round(MyTextUtilities.TestValueWithMemory(1, 1000, jTextFieldNSteps,
-                "10", defaults));
-    }//GEN-LAST:event_jTextFieldNStepsFocusLost
 
     private void jSliderImagesStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jSliderImagesStateChanged
         // Going over the image sequence
@@ -1374,7 +1308,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             int bitness = bitnesses[bitNumberMenu.getSelectedIndex()];
             MyTextUtilities.changeIntegerFormattedTextField(noiseField, bitness - 2, 1, bitness - 1);
             MyTextUtilities.changeIntegerFormattedTextField(signalField, bitness - 1, 1, bitness);
-            jTextFieldNonlinear.setText(Double.toString(nonLinearCoefs[bitNumberMenu.getSelectedIndex()]));
+            jTextFieldNonlinear.setValue(nonLinearCoefs[bitNumberMenu.getSelectedIndex()]);
         }
     }
 
@@ -1767,8 +1701,8 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private javax.swing.JPopupMenu.Separator jSeparator2;
     private javax.swing.JPopupMenu.Separator jSeparator3;
     private javax.swing.JSlider jSliderImages;
-    private javax.swing.JTextField jTextFieldDiffCoef;
-    private javax.swing.JTextField jTextFieldNSteps;
-    private javax.swing.JTextField jTextFieldNonlinear;
+    private javax.swing.JFormattedTextField jTextFieldDiffCoef;
+    private javax.swing.JFormattedTextField jTextFieldNSteps;
+    private javax.swing.JFormattedTextField jTextFieldNonlinear;
     // End of variables declaration//GEN-END:variables
 }

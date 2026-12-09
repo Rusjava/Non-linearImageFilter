@@ -104,8 +104,10 @@ public final class MyTextUtilities {
      */
     public static void changeIntegerFormattedTextField(JFormattedTextField box, Integer initValue,
             Integer minValue, Integer maxValue) {
-        box.setValue(initValue);
+        NumberFormatter formatter = new NumberFormatter(new DecimalFormat("#0"));
+        box.setFormatterFactory(new DefaultFormatterFactory(formatter, formatter, formatter));
         configure(box, minValue, maxValue);
+        box.setValue(initValue);
     }
 
     /**
@@ -129,6 +131,28 @@ public final class MyTextUtilities {
         JFormattedTextField box = new JFormattedTextField(factory, initValue);
         configure(box, minValue, maxValue);
         return box;
+    }
+
+    /**
+     * Updates an existing double {@link JFormattedTextField} with a decimal
+     * formatter clamped to the given range, optionally using scientific
+     * notation.
+     *
+     * @param box        the text field
+     * @param initValue  new value
+     * @param minValue   new minimal value
+     * @param maxValue   new maximal value
+     * @param scientific whether to use scientific notation
+     */
+    public static void changeDoubleFormattedTextField(JFormattedTextField box, Double initValue,
+            Double minValue, Double maxValue, boolean scientific) {
+        DecimalFormat format = scientific
+                ? new DecimalFormat("0.####E00")
+                : new DecimalFormat("0.####");
+        NumberFormatter formatter = new NumberFormatter(format);
+        box.setFormatterFactory(new DefaultFormatterFactory(formatter, formatter, formatter));
+        configure(box, minValue, maxValue);
+        box.setValue(initValue);
     }
 
     /**
