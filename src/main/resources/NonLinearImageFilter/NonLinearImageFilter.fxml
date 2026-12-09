@@ -109,7 +109,7 @@
             <HBox spacing="10" VBox.vgrow="ALWAYS">
                 <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelImages.border.title"
                         HBox.hgrow="ALWAYS">
-                    <BorderPane>
+                    <BorderPane fx:id="imagePane">
                         <center>
                             <ImageView fx:id="imageView" preserveRatio="true" smooth="true"/>
                         </center>

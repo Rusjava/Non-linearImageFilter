@@ -68,6 +68,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.BorderPane;
 import javafx.stage.FileChooser;
 
 /**
@@ -89,6 +90,7 @@ public final class NonLinearImageFilterController {
     @FXML private CheckBox nonLinearCheckBox;
     @FXML private Button segmentButton;
     @FXML private ImageView imageView;
+    @FXML private BorderPane imagePane;
     @FXML private Slider imagesSlider;
     @FXML private Label bitNumberLabel;
     @FXML private Label processorsLabel;
@@ -140,6 +142,10 @@ public final class NonLinearImageFilterController {
 
         imagesSlider.setDisable(true);
         imageButton.setDisable(false);
+
+        // Scale the image to fit its pane while preserving the aspect ratio.
+        imageView.fitWidthProperty().bind(imagePane.widthProperty());
+        imageView.fitHeightProperty().bind(imagePane.heightProperty());
 
         imagesSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!adjustingSlider && !dataList.isEmpty()) {
