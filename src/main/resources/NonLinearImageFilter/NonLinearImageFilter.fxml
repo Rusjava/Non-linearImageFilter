@@ -26,6 +26,9 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
         fx:controller="NonLinearImageFilter.NonLinearImageFilterController">
+    <fx:define>
+        <ToggleGroup fx:id="themeGroup"/>
+    </fx:define>
     <top>
         <MenuBar>
             <Menu text="%NonLinearImageFilter.jMenuFile.text">
@@ -43,13 +46,9 @@
                 <SeparatorMenuItem/>
                 <Menu text="%NonLinearImageFilter.jMenuTheme.text">
                     <RadioMenuItem fx:id="themeLightItem" text="%NonLinearImageFilter.jRadioButtonMenuItemLight.text"
-                            onAction="#onThemeLight">
-                        <toggleGroup><ToggleGroup fx:id="themeGroup"/></toggleGroup>
-                    </RadioMenuItem>
+                            toggleGroup="$themeGroup" onAction="#onThemeLight"/>
                     <RadioMenuItem fx:id="themeDarkItem" text="%NonLinearImageFilter.jRadioButtonMenuItemDark.text"
-                            onAction="#onThemeDark">
-                        <toggleGroup><ToggleGroup fx:id="themeGroup"/></toggleGroup>
-                    </RadioMenuItem>
+                            toggleGroup="$themeGroup" onAction="#onThemeDark"/>
                 </Menu>
             </Menu>
             <Menu text="%NonLinearImageFilter.jMenuTools.text">
