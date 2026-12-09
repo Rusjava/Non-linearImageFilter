@@ -226,10 +226,10 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         jLabelExcTime = new javax.swing.JLabel();
         jMenuBar = new javax.swing.JMenuBar();
         jMenuFile = new javax.swing.JMenu();
-        jMenuItemLoadImageText = new javax.swing.JMenuItem();
+        jMenuItemLoadImageData = new javax.swing.JMenuItem();
         jSeparator3 = new javax.swing.JPopupMenu.Separator();
         jMenuItemSaveImage = new javax.swing.JMenuItem();
-        jMenuItemSaveImageText = new javax.swing.JMenuItem();
+        jMenuItemSaveImageData = new javax.swing.JMenuItem();
         jMenuItemSaveVideo = new javax.swing.JMenuItem();
         jSeparator1 = new javax.swing.JPopupMenu.Separator();
         jMenuItemExit = new javax.swing.JMenuItem();
@@ -532,13 +532,13 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
 
         jMenuFile.setText(bundle.getString("NonLinearImageFilter.jMenuFile.text")); // NOI18N
 
-        jMenuItemLoadImageText.setText(bundle.getString("NonLinearImageFilter.jMenuItemLoadImageText.text")); // NOI18N
-        jMenuItemLoadImageText.addActionListener(new java.awt.event.ActionListener() {
+        jMenuItemLoadImageData.setText(bundle.getString("NonLinearImageFilter.jMenuItemLoadImageData.text")); // NOI18N
+        jMenuItemLoadImageData.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jMenuItemLoadImageTextActionPerformed(evt);
+                jMenuItemLoadImageDataActionPerformed(evt);
             }
         });
-        jMenuFile.add(jMenuItemLoadImageText);
+        jMenuFile.add(jMenuItemLoadImageData);
         jMenuFile.add(jSeparator3);
 
         jMenuItemSaveImage.setText(bundle.getString("NonLinearImageFilter.jMenuItemSaveImage.text")); // NOI18N
@@ -549,13 +549,13 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         });
         jMenuFile.add(jMenuItemSaveImage);
 
-        jMenuItemSaveImageText.setText(bundle.getString("NonLinearImageFilter.jMenuItemSaveImageText.text")); // NOI18N
-        jMenuItemSaveImageText.addActionListener(new java.awt.event.ActionListener() {
+        jMenuItemSaveImageData.setText(bundle.getString("NonLinearImageFilter.jMenuItemSaveImageData.text")); // NOI18N
+        jMenuItemSaveImageData.addActionListener(new java.awt.event.ActionListener() {
             public void actionPerformed(java.awt.event.ActionEvent evt) {
-                jMenuItemSaveImageTextActionPerformed(evt);
+                jMenuItemSaveImageDataActionPerformed(evt);
             }
         });
-        jMenuFile.add(jMenuItemSaveImageText);
+        jMenuFile.add(jMenuItemSaveImageData);
 
         jMenuItemSaveVideo.setText(bundle.getString("NonLinearImageFilter.jMenuItemSaveVideo.text")); // NOI18N
         jMenuItemSaveVideo.addActionListener(new java.awt.event.ActionListener() {
@@ -848,7 +848,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
                 }
             } else if (button3.isSelected()) {
                 //If the third choice then get the image from a text file
-                jMenuItemLoadImageTextActionPerformed(evt);
+                jMenuItemLoadImageDataActionPerformed(evt);
             } else {
                 /*
                  * if the first choice, generate image
@@ -1100,7 +1100,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         }
     }//GEN-LAST:event_jRadioButtonMenuItemNimbusItemStateChanged
 
-    private void jMenuItemSaveImageTextActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemSaveImageTextActionPerformed
+    private void jMenuItemSaveImageDataActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemSaveImageDataActionPerformed
         // Saving the current image as a text file:
         /*
          * Create text file and format choosing dialog
@@ -1136,9 +1136,9 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             }
 
         }
-    }//GEN-LAST:event_jMenuItemSaveImageTextActionPerformed
+    }//GEN-LAST:event_jMenuItemSaveImageDataActionPerformed
 
-    private void jMenuItemLoadImageTextActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemLoadImageTextActionPerformed
+    private void jMenuItemLoadImageDataActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemLoadImageDataActionPerformed
         // Loading an image from a text file
         //Disabling menus and buttons
         disableElemtnts();
@@ -1174,7 +1174,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             //Enabling buttons and menu items
             enableElemtnts();
         }
-    }//GEN-LAST:event_jMenuItemLoadImageTextActionPerformed
+    }//GEN-LAST:event_jMenuItemLoadImageDataActionPerformed
 
     private void jButtonSegmentActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButtonSegmentActionPerformed
         // Displaying mask selection box:
@@ -1518,7 +1518,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
             jButtonStart.setEnabled(true);
             jSliderImages.setEnabled(true);
             jMenuItemSaveImage.setEnabled(true);
-            jMenuItemSaveImageText.setEnabled(true);
+            jMenuItemSaveImageData.setEnabled(true);
             jMenuItemSaveVideo.setEnabled(true);
             jMenuItemSegment.setEnabled(true);
             jButtonSegment.setEnabled(true);
@@ -1534,7 +1534,7 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
         jButtonImage.setEnabled(false);
         jSliderImages.setEnabled(false);
         jMenuItemSaveImage.setEnabled(false);
-        jMenuItemSaveImageText.setEnabled(false);
+        jMenuItemSaveImageData.setEnabled(false);
         jMenuItemSaveVideo.setEnabled(false);
         jMenuItemSegment.setEnabled(false);
         jMenuItemLoadSegment.setEnabled(false);
@@ -1741,10 +1741,10 @@ public class NonLinearImageFilter extends javax.swing.JFrame {
     private javax.swing.JMenuItem jMenuItemFilterOptions;
     private javax.swing.JMenuItem jMenuItemHelp;
     private javax.swing.JMenuItem jMenuItemImageOptions;
-    private javax.swing.JMenuItem jMenuItemLoadImageText;
+    private javax.swing.JMenuItem jMenuItemLoadImageData;
     private javax.swing.JMenuItem jMenuItemLoadSegment;
     private javax.swing.JMenuItem jMenuItemSaveImage;
-    private javax.swing.JMenuItem jMenuItemSaveImageText;
+    private javax.swing.JMenuItem jMenuItemSaveImageData;
     private javax.swing.JMenuItem jMenuItemSaveVideo;
     private javax.swing.JMenuItem jMenuItemSegment;
     private javax.swing.JMenu jMenuLookAndFeel;
