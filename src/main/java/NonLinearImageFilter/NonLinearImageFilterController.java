@@ -590,49 +590,58 @@ public final class NonLinearImageFilterController {
 
     /**
      * Reads a text image file produced by MICA.
+     *
+     * <p>If the file's dimensions do not match the requested size, the user is
+     * asked whether to adjust the size; on confirmation the dimensions are
+     * updated and the file is read again.</p>
      */
     private double[][] readDataImageFile(File file, int column, ImageParam ipar) {
-        double[][] pixelData = new double[ipar.ysize][ipar.xsize];
         int maxrow = 0;
         int maxcolumn = 0;
-        try (BufferedReader stream = new BufferedReader(new FileReader(file))) {
-            String line = stream.readLine();
-            if (line == null || line.isEmpty()) {
-                throw new EOFException("The line is empty or null");
-            }
-            for (int i = 0; i < ipar.ysize; i++) {
-                for (int j = 0; j < ipar.xsize; j++) {
-                    line = stream.readLine();
-                    if (line == null || line.isEmpty()) {
-                        throw new EOFException("The line is empty or null");
-                    }
-                    try (Scanner scan = new Scanner(line)) {
-                        scan.useLocale(Locale.US);
-                        int row = scan.nextInt();
-                        maxrow = Math.max(maxrow, row);
-                        int col = scan.nextInt();
-                        maxcolumn = Math.max(maxcolumn, col);
-                        for (int k = 0; k < column; k++) {
-                            pixelData[i][j] = scan.nextDouble();
+        while (true) {
+            double[][] pixelData = new double[ipar.ysize][ipar.xsize];
+            try (BufferedReader stream = new BufferedReader(new FileReader(file))) {
+                String line = stream.readLine();
+                if (line == null || line.isEmpty()) {
+                    throw new EOFException("The line is empty or null");
+                }
+                for (int i = 0; i < ipar.ysize; i++) {
+                    for (int j = 0; j < ipar.xsize; j++) {
+                        line = stream.readLine();
+                        if (line == null || line.isEmpty()) {
+                            throw new EOFException("The line is empty or null");
                         }
-                    } catch (NoSuchElementException e) {
-                        throw new IOException(e);
+                        try (Scanner scan = new Scanner(line)) {
+                            scan.useLocale(Locale.US);
+                            int row = scan.nextInt();
+                            maxrow = Math.max(maxrow, row);
+                            int col = scan.nextInt();
+                            maxcolumn = Math.max(maxcolumn, col);
+                            for (int k = 0; k < column; k++) {
+                                pixelData[i][j] = scan.nextDouble();
+                            }
+                        } catch (NoSuchElementException e) {
+                            throw new IOException(e);
+                        }
                     }
                 }
-            }
-        } catch (EOFException ex) {
-            boolean adjust = showConfirm(bundle.getString("EOF ERROR DIALOG"),
-                    bundle.getString("EOF ERROR DIALOG TITLE"));
-            if (adjust) {
+                // The file may be larger than the requested image size.
+                if (maxrow + 1 > ipar.ysize || maxcolumn + 1 > ipar.xsize) {
+                    throw new EOFException("The image size is larger than specified");
+                }
+                return pixelData;
+            } catch (EOFException ex) {
+                if (!showConfirm(bundle.getString("EOF ERROR DIALOG"),
+                        bundle.getString("EOF ERROR DIALOG TITLE"))) {
+                    return null;
+                }
                 ipar.ysize = maxrow + 1;
                 ipar.xsize = maxcolumn + 1;
+            } catch (IOException ex) {
+                showError(bundle.getString("IO ERROR DIALOG TITLE"), bundle.getString("IO ERROR DIALOG"));
+                return null;
             }
-            return null;
-        } catch (IOException ex) {
-            showError(bundle.getString("IO ERROR DIALOG TITLE"), bundle.getString("IO ERROR DIALOG"));
-            return null;
         }
-        return pixelData;
     }
 
     private void saveImageFile(File file, double[][] data, int bitNumber) {
