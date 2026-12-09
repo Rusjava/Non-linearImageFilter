@@ -109,7 +109,6 @@ public final class NonLinearImageFilterController {
     private Scene scene;
 
     private int threadNumber = Runtime.getRuntime().availableProcessors();
-    private int sliderposition;
     private int columnNumber = 7;
     private final int segxsize = 240;
     private final int segysize = 160;
@@ -145,8 +144,9 @@ public final class NonLinearImageFilterController {
         imageButton.setDisable(false);
 
         // Make the vertical slider match the height of the image pane.
-        imagesSlider.setMaxHeight(Double.MAX_VALUE);
+        imagesSlider.minHeightProperty().bind(imagePane.heightProperty());
         imagesSlider.prefHeightProperty().bind(imagePane.heightProperty());
+        imagesSlider.maxHeightProperty().bind(imagePane.heightProperty());
 
         // Scale the image to fit its pane while preserving the aspect ratio.
         // A plain fitWidth/fitHeight binding creates a circular layout
@@ -208,7 +208,6 @@ public final class NonLinearImageFilterController {
             if (data != null) {
                 dataList.clear();
                 dataList.add(data);
-                sliderposition = 0;
                 updateImagePanel(0);
                 enableElements();
             }
@@ -284,7 +283,8 @@ public final class NonLinearImageFilterController {
         if (comp != null) {
             comp.shutDown();
         }
-        updateImagePanel((int) (sliderposition * (dataList.size() - 1) / 100.0));
+        // Show the last image of the sequence.
+        updateImagePanel(dataList.size() - 1);
     }
 
     @FXML
@@ -486,7 +486,6 @@ public final class NonLinearImageFilterController {
         if (data != null) {
             dataList.clear();
             dataList.add(data);
-            sliderposition = 0;
             updateImagePanel(0);
             enableElements();
         }
@@ -705,8 +704,7 @@ public final class NonLinearImageFilterController {
     // ------------------------------------------------------------------
 
     private int currentImageIndex() {
-        return dataList.isEmpty() ? 0
-                : (int) (sliderposition * (dataList.size() - 1) / 100.0);
+        return dataList.isEmpty() ? 0 : (int) imagesSlider.getValue();
     }
 
     /**
