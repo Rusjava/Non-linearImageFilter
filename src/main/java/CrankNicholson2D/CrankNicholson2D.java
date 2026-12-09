@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015 Ruslan Feshchenko
+ * Copyright (C) 2026 Ruslan Feshchenko
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -32,7 +32,7 @@ import java.util.function.DoubleFunction;
  * variable diffusion coefficient
  *
  * @author Ruslan Feshchenko
- * @version 2.2
+ * @version 2.3
  */
 public class CrankNicholson2D {
 
