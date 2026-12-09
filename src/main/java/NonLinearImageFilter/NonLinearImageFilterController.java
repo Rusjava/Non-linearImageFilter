@@ -144,6 +144,10 @@ public final class NonLinearImageFilterController {
         imagesSlider.setDisable(true);
         imageButton.setDisable(false);
 
+        // Make the vertical slider match the height of the image pane.
+        imagesSlider.setMaxHeight(Double.MAX_VALUE);
+        imagesSlider.prefHeightProperty().bind(imagePane.heightProperty());
+
         // Scale the image to fit its pane while preserving the aspect ratio.
         // A plain fitWidth/fitHeight binding creates a circular layout
         // dependency (the pane sizes to the image and vice versa), so the fit
@@ -535,14 +539,15 @@ public final class NonLinearImageFilterController {
 
     @FXML
     private void onAbout(ActionEvent event) {
+        String version = getClass().getPackage().getImplementationVersion();
+        String about = stripHtml(bundle.getString("ABOUT BEGIN"))
+                + (version == null ? "3.1" : version)
+                + stripHtml(bundle.getString("ABOUT AUTHOR"))
+                + "Ruslan Feshchenko";
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(bundle.getString("ABOUT"));
-        alert.setHeaderText("Non-linear image filter");
-        String version = getClass().getPackage().getImplementationVersion();
-        alert.setContentText(bundle.getString("ABOUT BEGIN")
-                + (version == null ? "3.1" : version)
-                + bundle.getString("ABOUT DATE")
-                + bundle.getString("ABOUT AUTHOR"));
+        alert.setHeaderText(bundle.getString("NonLinearImageFilter.title"));
+        alert.setContentText(about);
         alert.showAndWait();
     }
 
@@ -1063,16 +1068,36 @@ public final class NonLinearImageFilterController {
     }
 
     private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
+        Alert alert = new Alert(Alert.AlertType.ERROR, stripHtml(message), ButtonType.OK);
         alert.setTitle(title);
         alert.setHeaderText(null);
         alert.showAndWait();
     }
 
     private boolean showConfirm(String message, String title) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, stripHtml(message), ButtonType.YES, ButtonType.NO);
         alert.setTitle(title);
         alert.setHeaderText(null);
         return alert.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
+    }
+
+    /**
+     * Removes HTML markup from a message so it can be shown as plain text in a
+     * dialog. Line breaks are converted to newlines and common entities are
+     * decoded; strings without markup are returned unchanged apart from
+     * trimming.
+     */
+    private static String stripHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+        String result = text.replaceAll("(?i)</?br\\s*/?>", "\n");
+        result = result.replaceAll("<[^>]+>", "");
+        result = result.replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&amp;", "&")
+                .replace("&nbsp;", " ")
+                .replace("&quot;", "\"");
+        return result.trim();
     }
 }
