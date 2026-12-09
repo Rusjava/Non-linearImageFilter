@@ -107,15 +107,16 @@
             </HBox>
 
             <HBox spacing="10" VBox.vgrow="ALWAYS">
-                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelImages.border.title"
-                        HBox.hgrow="ALWAYS">
+                <TitledPane collapsible="false" maxHeight="Infinity"
+                        text="%NonLinearImageFilter.jPanelImages.border.title" HBox.hgrow="ALWAYS">
                     <BorderPane fx:id="imagePane">
                         <center>
                             <ImageView fx:id="imageView" preserveRatio="true" smooth="true"/>
                         </center>
                     </BorderPane>
                 </TitledPane>
-                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelControls.border.title">
+                <TitledPane collapsible="false" maxHeight="Infinity"
+                        text="%NonLinearImageFilter.jPanelControls.border.title">
                     <BorderPane>
                         <center>
                             <Slider fx:id="imagesSlider" orientation="VERTICAL" min="0" max="100" value="0"
