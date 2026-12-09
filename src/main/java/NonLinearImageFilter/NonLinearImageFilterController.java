@@ -65,6 +65,7 @@ import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.ImageView;
+import javafx.scene.image.Image;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -144,8 +145,15 @@ public final class NonLinearImageFilterController {
         imageButton.setDisable(false);
 
         // Scale the image to fit its pane while preserving the aspect ratio.
-        imageView.fitWidthProperty().bind(imagePane.widthProperty());
-        imageView.fitHeightProperty().bind(imagePane.heightProperty());
+        // A plain fitWidth/fitHeight binding creates a circular layout
+        // dependency (the pane sizes to the image and vice versa), so the fit
+        // size is computed explicitly from the pane size instead.
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        imagePane.setMinSize(0, 0);
+        imagePane.widthProperty().addListener((obs, oldVal, newVal) -> fitImage());
+        imagePane.heightProperty().addListener((obs, oldVal, newVal) -> fitImage());
+        imageView.imageProperty().addListener((obs, oldVal, newVal) -> fitImage());
 
         imagesSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (!adjustingSlider && !dataList.isEmpty()) {
@@ -685,6 +693,21 @@ public final class NonLinearImageFilterController {
     private int currentImageIndex() {
         return dataList.isEmpty() ? 0
                 : (int) (sliderposition * (dataList.size() - 1) / 100.0);
+    }
+
+    /**
+     * Scales the displayed image to fit the pane, preserving the aspect ratio.
+     */
+    private void fitImage() {
+        Image image = imageView.getImage();
+        double width = imagePane.getWidth();
+        double height = imagePane.getHeight();
+        if (image == null || width <= 0 || height <= 0) {
+            return;
+        }
+        double scale = Math.min(width / image.getWidth(), height / image.getHeight());
+        imageView.setFitWidth(image.getWidth() * scale);
+        imageView.setFitHeight(image.getHeight() * scale);
     }
 
     private void updateImagePanel(int index) {
