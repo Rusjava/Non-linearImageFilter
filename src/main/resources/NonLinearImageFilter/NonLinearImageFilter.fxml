@@ -34,9 +34,9 @@
             <Menu text="%NonLinearImageFilter.jMenuFile.text">
                 <MenuItem text="%NonLinearImageFilter.jMenuItemLoadImageData.text" onAction="#onLoadImageData"/>
                 <SeparatorMenuItem/>
-                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveImage.text" onAction="#onSaveImage"/>
-                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveImageData.text" onAction="#onSaveImageData"/>
-                <MenuItem text="%NonLinearImageFilter.jMenuItemSaveVideo.text" onAction="#onSaveVideo"/>
+                <MenuItem fx:id="saveImageItem" text="%NonLinearImageFilter.jMenuItemSaveImage.text" onAction="#onSaveImage"/>
+                <MenuItem fx:id="saveImageDataItem" text="%NonLinearImageFilter.jMenuItemSaveImageData.text" onAction="#onSaveImageData"/>
+                <MenuItem fx:id="saveVideoItem" text="%NonLinearImageFilter.jMenuItemSaveVideo.text" onAction="#onSaveVideo"/>
                 <SeparatorMenuItem/>
                 <MenuItem text="%NonLinearImageFilter.jMenuItemExit.text" onAction="#onExit"/>
             </Menu>
@@ -52,7 +52,7 @@
                 </Menu>
             </Menu>
             <Menu text="%NonLinearImageFilter.jMenuTools.text">
-                <MenuItem text="%NonLinearImageFilter.jMenuItemSegment.text" onAction="#onSegment"/>
+                <MenuItem fx:id="segmentMenuItem" text="%NonLinearImageFilter.jMenuItemSegment.text" onAction="#onSegment"/>
                 <MenuItem text="%NonLinearImageFilter.jMenuItemLoadSegment.text" onAction="#onLoadAndSegment"/>
             </Menu>
             <Menu text="%NonLinearImageFilter.jMenuHelp.text">

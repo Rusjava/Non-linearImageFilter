@@ -58,6 +58,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Separator;
@@ -92,6 +93,10 @@ public final class NonLinearImageFilterController {
     @FXML private ProgressBar progressBar;
     @FXML private CheckBox nonLinearCheckBox;
     @FXML private Button segmentButton;
+    @FXML private MenuItem saveImageItem;
+    @FXML private MenuItem saveImageDataItem;
+    @FXML private MenuItem saveVideoItem;
+    @FXML private MenuItem segmentMenuItem;
     @FXML private ImageView imageView;
     @FXML private BorderPane imagePane;
     @FXML private Slider imagesSlider;
@@ -112,8 +117,8 @@ public final class NonLinearImageFilterController {
 
     private int threadNumber = Runtime.getRuntime().availableProcessors();
     private int columnNumber = 7;
-    private final int segxsize = 240;
-    private final int segysize = 160;
+    private final int segxsize = 480;
+    private final int segysize = 320;
     private double precision = 1e-10;
     private double diffCoef = 0.3;
     private double nonLinearCoef = 500;
@@ -762,6 +767,10 @@ public final class NonLinearImageFilterController {
             filterButton.setDisable(false);
             imagesSlider.setDisable(false);
             segmentButton.setDisable(false);
+            saveImageItem.setDisable(false);
+            saveImageDataItem.setDisable(false);
+            saveVideoItem.setDisable(false);
+            segmentMenuItem.setDisable(false);
         }
         imageButton.setDisable(false);
     }
@@ -770,6 +779,10 @@ public final class NonLinearImageFilterController {
         filterButton.setDisable(true);
         segmentButton.setDisable(true);
         imagesSlider.setDisable(true);
+        saveImageItem.setDisable(true);
+        saveImageDataItem.setDisable(true);
+        saveVideoItem.setDisable(true);
+        segmentMenuItem.setDisable(true);
     }
 
     // ------------------------------------------------------------------
