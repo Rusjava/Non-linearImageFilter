@@ -834,11 +834,7 @@ public final class NonLinearImageFilterController {
             segmented[2] = result.get(2);
             maskdata = segmented[0];
         };
-        maskSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
-            if (!maskSlider.isValueChanging()) {
-                refresh.run();
-            }
-        });
+        maskSlider.valueProperty().addListener((obs, oldVal, newVal) -> refresh.run());
         refresh.run();
 
         // Compute the suggested threshold in the background.
