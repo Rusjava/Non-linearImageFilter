@@ -16,76 +16,104 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-version: 3.0
+version: 4.0
 -->
 <html lang="en">
-   <head> 
-        <meta http-equiv="content-type" content="text/html; charset=UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link href="nonlinearimagefilterhelp.css" type="text/css" rel="stylesheet">
-        <title>How to use the Shadow file converter</title>
-  </head>
-  <body>
-        <div class="intro">
-            <h1>Introduction</h1>
-		<p>The nonLinearImageFilter application allows one to apply either linear Gaussian filter or non-linear Gaussian filter to grayscale
-                    images. The images can loaded from text, TIFF, PNG, GIF and JPEG grayscale and RGB files, with the RGB files being automatically 
-                    converted to the grayscale format. The program also supports generation of test images. The filtered images can be 
-                    saved as grayscale text, TIFF, PNG and GIF files or as uncompessed grayscale AVI or QuickTime videos and segmented into 
-                    dark and light areas with a mask, which can also be saved.</p>
-	</div>	
-        <div class="content">
-            <h1>Description</h1>
-		<h2>Mathematical model</h2>
-                <p>The linear Gaussian filtering is performed by solving the linear diffusion equation for image brightness <i>b</i> with a constant diffusion 
-                    coefficient &eta;:</p>
-                <p style="text-align:center">&part;b/&part;n=&nabla;(&eta;&nabla;b),</p>
-                <p>where <i>n</i> is the filtering step number and the gradient is in the image coordinates.</p>
-                <p>In non-linear Gaussian filter the diffusion coefficient is Gaussian function of the gradient of image brightness <i>b</i>:</p>
-                <p style="text-align:center">&eta;=&eta;<sub>0</sub>&times;<i>exp(&minus;(&nabla;b<b>&sigma;</b><sup>&minus;1</sup>)<sup>2</sup>)</i>,</p>
-                <p>where <b>&sigma;</b><sup>&minus;1</sup> is the inverse of the 2D matrix of non-linear coefficients.</p>
-		
-		<h2>Filtering procedure</h2>
-		<p>Use <b>Initialize</b> button to either generate a new test image (with a square) or load a new image from image or MCA text file. 
-                    The image loading from a text file can also be done using <em>File->Load text image...</em> menu item. 
-                    Then choose filter parameters: diffusion coefficient, non-linear 
-                    coefficient and number of filtering steps. Tick <em>Non-linear filtering</em> box if non-linear filtering is required. Press <em>Filter</em> button to begin 
-                    filtering. Observe as the filtering is going by looking at the <em>Progress bar</em>. The process can be stopped by pressing <em>Stop</em> button. The 
-                    filtering can be continued after adjusting parameters. The sequence of filtered images can be viewed by moving the slider in <em>Controls</em> panel. 
-                    The currently visible image can be saved by using either <em>File->Save current image...</em> 
-                    or <em>File->Save current image as text...</em> menu items for saving in the graphical or MCA text formats, respectively. 
-                    The full image sequence can be saved as AVI or QuickTime uncompressed video by using <em>File->Save as video...</em> menu option.</p>
-                
-                <h2>Mask generation and segmentation</h2>
-                <p>Use <b>Segment</b> button or <em>Tools->Segment the current image...</em> menu item to bring the segmentation window
-                    that allows one to choose the threshold of segmentation for the current image using a slider. 
-                    The initial value of the threshold is suggested based on the minimum standard error. 
-                    The three image panels show the resulting mask as well as parts of the image inside and outside the masked areas 
-                    (inside and outside cells). Upon pressing the <b>Ok</b> button the mask and both images can be saved into graphic files.</p>
-                <p>The mask defined before can be used to segment other images loading them from text files. 
-                    This can be done with <em>Tools->Load and segment...</em> menu item. The resulting two images 
-                    can be saved as graphic files upon pressing the <b>Ok</b> button.</p>
-		
-		<h2>Options</h2>
-		<p><em>Options->Test image options..</em> allows one to specify: the test image width and height, the number of bits per pixel, 
-                    the signal level outside the square, the noise level and the relative scale of the square. 
-                    <em>Options->Filter options...</em> allows one to enter the relative numerical precision of non-linear filtering,
-                    filtering anisotropy (ratio of the main axes of the matrix <b>&sigma;<sup>&minus;1</sup></b>), the number of threads used to filter 
-                    the image, the iteration coefficient as well as the non-linear diffusion interpolation function (Lorentz or exponential). 
-                    The default number of threads equals the number of available processors.</p>
-                
-                <h2>Measuring performance</h2>
-                <p>
-                    After the filtering the time spent (in nanoseconds) is displayed in the right part of the <em>status bar</em>, which also shows the number of available
-                    processors as well as the number of threads employed in calculations.
-                </p>
-                <h2>Internationalization</h2>
-                <p>
-                    To launch the program with the Russian interface, start it with 'ru' key like: 'NonLinearImageFilter.jar ru'.
-                </p>
-        </div>
-        <div class="footer">
-            &copy; Copyright Ruslan Feshchenko, July 2019
-        </div>
-    </body>
+<head>
+    <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <link href="nonlinearimagefilterhelp.css" type="text/css" rel="stylesheet">
+    <title>Non-linear Image Filter Help</title>
+</head>
+<body>
+
+<div class="intro">
+    <h1>Non-linear Image Filter</h1>
+    <p>The Non-linear Image Filter application applies a linear or non-linear
+        Gaussian filter to grayscale images. Images can be loaded from text,
+        TIFF, PNG, GIF, and JPEG files (RGB images are converted to grayscale
+        automatically) or generated as test images. Filtered images can be saved
+        as text, TIFF, PNG, or GIF files or as MP4 video, and can be segmented
+        into light and dark regions with a mask.</p>
+</div>
+
+<div class="content">
+    <h2>Getting started</h2>
+    <p>Click <b>Initialize</b> to generate a new test image or load an image from
+        a file. The <em>File</em> menu offers the same choices through the
+        <em>Load data image...</em> item. Once an image is present, the filter and
+        segmentation controls become available.</p>
+
+    <h2>Filtering</h2>
+    <p>The <b>Parameters</b> panel controls the filter:</p>
+    <ul>
+        <li><b>Diffusion coefficient</b> - the strength of the smoothing.</li>
+        <li><b>Non-linear coefficient</b> - the scale of the gradient in the
+            non-linear filter.</li>
+        <li><b>Number of steps</b> - the number of filtering iterations.</li>
+    </ul>
+    <p>Select <b>Non-linear filtering</b> to use the edge-preserving non-linear
+        filter; otherwise a linear Gaussian filter is applied. Press <b>Filter</b>
+        to start, and watch the progress bar. Press <b>Stop</b> to cancel; the
+        filtering can be resumed after adjusting the parameters. Use the slider in
+        the <b>Controls</b> panel to step through the sequence of filtered
+        images.</p>
+
+    <h2>Mathematical model</h2>
+    <p>The linear Gaussian filter solves the linear diffusion equation for the
+        image brightness <i>b</i> with a constant diffusion coefficient
+        &eta;:</p>
+    <p class="equation">&part;b/&part;n = &nabla;(&eta;&nabla;b)</p>
+    <p>where <i>n</i> is the filtering step number and the gradient is taken in
+        the image coordinates.</p>
+    <p>In the non-linear Gaussian filter, the diffusion coefficient is a Gaussian
+        function of the gradient of the image brightness <i>b</i>:</p>
+    <p class="equation">&eta; = &eta;<sub>0</sub> &times;
+        <i>exp</i>(&minus;(&nabla;b&thinsp;&sigma;<sup>&minus;1</sup>)<sup>2</sup>)</p>
+    <p>where &sigma;<sup>&minus;1</sup> is the inverse of the 2D matrix of
+        non-linear coefficients.</p>
+
+    <h2>Saving results</h2>
+    <p>The currently visible image can be saved from the <em>File</em> menu using
+        <em>Save current image...</em> (graphical format) or
+        <em>Save current image as data...</em> (MCA text format). The whole
+        sequence can be exported as an MP4 video with <em>Save as video...</em>.</p>
+
+    <h2>Segmentation</h2>
+    <p>Click <b>Segment</b> or use <em>Tools &gt; Segment the current image...</em>
+        to open the segmentation window, where a slider selects the threshold. The
+        initial threshold is suggested by minimising the sum of the within-class
+        standard deviations. The three panels show the mask and the parts of the
+        image inside and outside the masked region. Click <b>OK</b> to save the
+        mask and both images.</p>
+    <p>A previously created mask can be reused on other images loaded from text
+        files with <em>Tools &gt; Load and segment...</em>. The two resulting
+        images can be saved by clicking <b>OK</b>.</p>
+
+    <h2>Options</h2>
+    <p><em>Options &gt; Test image options...</em> sets the test image width and
+        height, the number of bits per pixel, the signal level outside the square,
+        the noise level, and the relative size of the square.</p>
+    <p><em>Options &gt; Filter options...</em> sets the numerical precision, the
+        filter anisotropy, the number of threads, the iteration coefficient, and
+        the non-linear interpolation function (Lorentz or exponential). The
+        default number of threads equals the number of available processors.</p>
+    <p><em>Options &gt; Theme</em> switches between the light and dark colour
+        themes.</p>
+
+    <h2>Performance</h2>
+    <p>After filtering, the elapsed time is shown on the right of the
+        <b>status bar</b>, together with the number of available processors and
+        the number of threads used in the calculation.</p>
+
+    <h2>Internationalization</h2>
+    <p>To launch the program with the Russian interface, pass <code>ru</code> as
+        the first argument, for example: <code>Non-linearImageFilter.jar ru</code>.</p>
+</div>
+
+<div class="footer">
+    &copy; Copyright Ruslan Feshchenko, 2026. Licensed under the GNU General
+    Public License, version 3 or later.
+</div>
+
+</body>
 </html>

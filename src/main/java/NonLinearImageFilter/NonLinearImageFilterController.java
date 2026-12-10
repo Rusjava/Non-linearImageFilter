@@ -56,9 +56,11 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceDialog;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
@@ -69,6 +71,7 @@ import javafx.scene.image.Image;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
 /**
@@ -537,15 +540,34 @@ public final class NonLinearImageFilterController {
     @FXML
     private void onAbout(ActionEvent event) {
         String version = getClass().getPackage().getImplementationVersion();
-        String about = stripHtml(bundle.getString("ABOUT BEGIN"))
-                + (version == null ? "3.1" : version)
-                + stripHtml(bundle.getString("ABOUT AUTHOR"))
-                + "Ruslan Feshchenko";
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle(bundle.getString("ABOUT"));
-        alert.setHeaderText(bundle.getString("NonLinearImageFilter.title"));
-        alert.setContentText(about);
-        alert.showAndWait();
+        if (version == null) {
+            version = "3.1";
+        }
+
+        Label nameLabel = new Label(bundle.getString("NonLinearImageFilter.title"));
+        nameLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
+        Label versionLabel = new Label(bundle.getString("ABOUT VERSION") + " " + version);
+        Label authorLabel = new Label(bundle.getString("ABOUT AUTHOR") + " Ruslan Feshchenko");
+        Label licenseLabel = new Label(bundle.getString("ABOUT LICENSE"));
+        licenseLabel.setWrapText(true);
+        Hyperlink licenseLink = new Hyperlink("https://www.gnu.org/licenses/");
+        licenseLink.setOnAction(e -> {
+            try {
+                java.awt.Desktop.getDesktop().browse(new java.net.URI("https://www.gnu.org/licenses/"));
+            } catch (Exception ex) {
+                // The link text is still shown if the browser cannot be opened.
+            }
+        });
+
+        VBox content = new VBox(8, nameLabel, versionLabel, authorLabel,
+                new Separator(), licenseLabel, licenseLink);
+        content.setPadding(new Insets(16));
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle(bundle.getString("ABOUT"));
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
     }
 
     // ------------------------------------------------------------------

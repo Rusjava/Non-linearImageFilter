@@ -15,45 +15,60 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-.header {
-    text-align: center;
-    text-decoration: underline;
+body {
+    font-family: sans-serif;
 }
 
 .intro {
-    border-style: ridge;
-    border-width: 2px;
-    border-color: gray;
+    border-style: solid;
+    border-width: 1px;
+    border-color: #c8ccd2;
     padding: 10px;
-    padding-top: 0px;
     margin-bottom: 10px;
-    background-color: #99ffff;
+    background-color: #eef2f7;
+}
+
+.intro h1 {
+    margin-top: 0px;
+    text-align: center;
+}
+
+.content {
+    border-style: solid;
+    border-width: 1px;
+    border-color: #c8ccd2;
+    padding: 12px;
+    background-color: #ffffff;
+}
+
+.content h2 {
+    text-decoration: underline;
+    margin-top: 14px;
+    margin-bottom: 6px;
+}
+
+.equation {
+    text-align: center;
+    font-style: italic;
+    margin: 8px 0px;
+}
+
+em {
+    font-style: italic;
+    color: #204a87;
+}
+
+code {
+    font-family: monospace;
 }
 
 .footer {
     border-top-style: solid;
-    border-width: 2px;
-    border-color: gray;
+    border-top-width: 1px;
+    border-top-color: #c8ccd2;
     text-align: center;
-    padding-top: 10px;
+    padding-top: 8px;
     margin-top: 10px;
-    background-color: #99ffff;
+    color: #555555;
+    font-size: smaller;
 }
-
-.content {
-    border-style: ridge;
-    border-color: gray;
-    border-width: 2px;
-    padding: 10px;
-    background-color: #ffff66;
-}
-
-.content h2 {
-    padding-top: 0px;
-    text-decoration: underline;
-}
-
-em {
-    color: blue;
-}
-
