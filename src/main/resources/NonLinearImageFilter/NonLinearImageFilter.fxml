@@ -68,7 +68,8 @@
                 <Insets top="10" right="10" bottom="10" left="10"/>
             </padding>
             <HBox spacing="10">
-                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelParam.border.title">
+                <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
+                        text="%NonLinearImageFilter.jPanelParam.border.title">
                     <GridPane hgap="10" vgap="6">
                         <columnConstraints>
                             <ColumnConstraints halignment="RIGHT"/>
@@ -88,7 +89,8 @@
                                 GridPane.rowIndex="2" GridPane.columnIndex="1"/>
                     </GridPane>
                 </TitledPane>
-                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelAction.border.title">
+                <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
+                        text="%NonLinearImageFilter.jPanelAction.border.title">
                     <VBox spacing="6">
                         <Button fx:id="imageButton" text="%NonLinearImageFilter.jButtonImage.text"
                                 maxWidth="Infinity" onAction="#onInitialize"/>
@@ -96,15 +98,19 @@
                                 maxWidth="Infinity" onAction="#onFilter"/>
                     </VBox>
                 </TitledPane>
-                <TitledPane collapsible="false" text="%NonLinearImageFilter.jPanelSpace.border.title">
+                <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
+                        text="%NonLinearImageFilter.jPanelSpace.border.title">
                     <VBox spacing="6">
                         <ProgressBar fx:id="progressBar" maxWidth="Infinity" progress="0"/>
-                        <HBox spacing="6">
-                            <CheckBox fx:id="nonLinearCheckBox"
-                                    text="%NonLinearImageFilter.jCheckBoxNonLinear.text"/>
-                            <Button fx:id="segmentButton" text="%NonLinearImageFilter.jButtonSegment.text"
-                                    onAction="#onSegment"/>
-                        </HBox>
+                        <CheckBox fx:id="nonLinearCheckBox"
+                                text="%NonLinearImageFilter.jCheckBoxNonLinear.text"/>
+                    </VBox>
+                </TitledPane>
+                <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
+                        text="%NonLinearImageFilter.jPanelSegmentation.border.title">
+                    <VBox spacing="6" alignment="CENTER">
+                        <Button fx:id="segmentButton" text="%NonLinearImageFilter.jButtonSegment.text"
+                                maxWidth="Infinity" onAction="#onSegment"/>
                     </VBox>
                 </TitledPane>
             </HBox>
