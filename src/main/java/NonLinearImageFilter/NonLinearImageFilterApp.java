@@ -27,6 +27,8 @@ import javafx.stage.Stage;
 
 /**
  * JavaFX user interface for the non-linear image filter.
+ * @author Ruslan Feshchenko
+ * @version 1.0
  *
  * <p>The window is described by {@code NonLinearImageFilter.fxml} and driven by
  * {@link NonLinearImageFilterController}; the numerical core is still the

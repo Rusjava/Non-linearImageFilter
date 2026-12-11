@@ -108,7 +108,7 @@ public class CrankNicholson2D {
                     double tm = diffCoefFactor
                             * f.apply((Math.pow(data[ind[0]][k + 1] - data[ind[0]][k - 1], 2) / (1 - anisotropyFactor)
                                     + Math.pow(data[ind[0] + 1][k] - data[ind[0] - 1][k], 2) * (1 - anisotropyFactor)) * invNonLinearCoefSq);
-                    diffCoef[ind[0]][k] = new Double(tm).isNaN() ? 0 : tm;
+                    diffCoef[ind[0]][k] = Double.valueOf(tm).isNaN() ? 0 : tm;
                 }
                 lt.countDown();
             });
@@ -158,7 +158,7 @@ public class CrankNicholson2D {
             for (int i = 2; i < size - 2; i++) {
                 double tm = diffCoefFactor
                         * f.apply(Math.pow(data[index][i + 1] - data[index][i - 1], 2) * invNonLinearCoefSq * factor);
-                result[i] = new Double(tm).isNaN() ? 0 : tm;
+                result[i] = Double.valueOf(tm).isNaN() ? 0 : tm;
             }
         } else {
             size = data.length;
@@ -169,7 +169,7 @@ public class CrankNicholson2D {
                 // using the exponential one.
                 double tm = diffCoefFactor
                         * f.apply(Math.pow(data[i + 1][index] - data[i - 1][index], 2) * invNonLinearCoefSq * factor);
-                result[i] = new Double(tm).isNaN() ? 0 : tm;
+                result[i] = Double.valueOf(tm).isNaN() ? 0 : tm;
             }
         }
         result[0] = diffCoefFactor;

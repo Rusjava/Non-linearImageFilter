@@ -78,6 +78,8 @@ import javafx.stage.FileChooser;
 
 /**
  * Controller for the JavaFX user interface.
+ * @author Ruslan Feshchenko
+ * @version 4.0
  */
 public final class NonLinearImageFilterController {
 

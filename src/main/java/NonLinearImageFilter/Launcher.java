@@ -18,6 +18,8 @@ package NonLinearImageFilter;
 
 /**
  * Entry point for the JavaFX application.
+ * @author Ruslan Feshchenko
+ * @version 1.0
  *
  * <p>When the main class itself extends {@code Application}, the JavaFX
  * runtime prints "JavaFX runtime components are missing" if the application is

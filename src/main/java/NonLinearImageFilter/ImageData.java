@@ -45,6 +45,7 @@ import javafx.scene.image.PixelWriter;
  * back from files for loading.</p>
  *
  * @author Ruslan Feshchenko
+ * @version 1.0
  */
 public final class ImageData {
 

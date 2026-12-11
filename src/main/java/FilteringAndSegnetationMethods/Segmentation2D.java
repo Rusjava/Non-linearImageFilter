@@ -45,6 +45,9 @@ public final class Segmentation2D {
     /**
      * Computes the Sobel gradient magnitude, normalised to {@code [0, maxValue]}.
      * The image border is handled by replicating the nearest interior pixel.
+     * @param data
+     * @param maxValue
+     * @return 
      */
     public static double[][] sobelMagnitude(double[][] data, double maxValue) {
         int height = data.length;
@@ -84,6 +87,9 @@ public final class Segmentation2D {
     /**
      * Produces a binary Sobel edge map: a pixel is an edge when its normalised
      * gradient magnitude exceeds {@code threshold}.
+     * @param data
+     * @param maxValue
+     * @return 
      */
     public static boolean[][] sobelEdges(double[][] data, double threshold, double maxValue) {
         double[][] magnitude = sobelMagnitude(data, maxValue);
@@ -106,6 +112,11 @@ public final class Segmentation2D {
      * isotropic blur would re-blur the edges that diffusion preserves.
      * {@code highThreshold} and {@code lowThreshold} are expressed in the same
      * normalised {@code [0, maxValue]} range as the Sobel magnitudes.
+     * @param data
+     * @param highThreshold
+     * @param lowThreshold
+     * @param maxValue
+     * @return 
      */
     public static boolean[][] cannyEdges(double[][] data, double highThreshold,
             double lowThreshold, double maxValue) {
@@ -154,6 +165,8 @@ public final class Segmentation2D {
      * Converts a binary edge map into an inside/outside region mask. Edge pixels
      * act as barriers; the exterior is flood-filled from the image border and
      * every remaining non-edge pixel is considered interior.
+     * @param edges
+     * @return 
      */
     public static boolean[][] insideRegions(boolean[][] edges) {
         int height = edges.length;
@@ -208,6 +221,7 @@ public final class Segmentation2D {
             double[][] gx, double[][] gy) {
         int height = magnitude.length;
         int width = magnitude[0].length;
+        double a,b;
         double[][] result = new double[height][width];
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
@@ -224,8 +238,6 @@ public final class Segmentation2D {
                 } else {
                     direction = 3; // diagonal '\'
                 }
-                double a = 0.0;
-                double b = 0.0;
                 switch (direction) {
                     case 0 -> {
                         a = at(magnitude, x - 1, y);

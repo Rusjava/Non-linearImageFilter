@@ -19,7 +19,7 @@ package NonLinearImageFilter;
 /**
  *
  * @author Ruslan Feshchenko
- * @version 1.1
+ * @version 1.2
  */
 public class ImageParam implements Cloneable {
 
