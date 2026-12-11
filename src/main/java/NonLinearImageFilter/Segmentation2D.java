@@ -39,17 +39,6 @@ import java.util.Deque;
  */
 public final class Segmentation2D {
 
-    /** Gaussian kernel (sigma = 1.4) used by the Canny detector. */
-    private static final double[][] GAUSSIAN = {
-        {2, 4, 5, 4, 2},
-        {4, 9, 12, 9, 4},
-        {5, 12, 15, 12, 5},
-        {4, 9, 12, 9, 4},
-        {2, 4, 5, 4, 2}
-    };
-
-    private static final double GAUSSIAN_SUM = 159.0;
-
     private Segmentation2D() {
     }
 
@@ -110,8 +99,11 @@ public final class Segmentation2D {
     }
 
     /**
-     * Produces a binary Canny edge map. The pipeline is: Gaussian blur, Sobel
-     * gradients, non-maximum suppression, double thresholding and hysteresis.
+     * Produces a binary Canny edge map. The pipeline is: Sobel gradients,
+     * non-maximum suppression, double thresholding and hysteresis. There is no
+     * Gaussian pre-smoothing: the application expects images to have already
+     * been denoised by linear/nonlinear diffusion before segmentation, and an
+     * isotropic blur would re-blur the edges that diffusion preserves.
      * {@code highThreshold} and {@code lowThreshold} are expressed in the same
      * normalised {@code [0, maxValue]} range as the Sobel magnitudes.
      */
@@ -119,12 +111,6 @@ public final class Segmentation2D {
             double lowThreshold, double maxValue) {
         int height = data.length;
         int width = data[0].length;
-        // Very small images cannot support the 5x5 Gaussian kernel; fall back to Sobel.
-        if (height < 5 || width < 5) {
-            return sobelEdges(data, highThreshold, maxValue);
-        }
-
-        double[][] blurred = gaussianBlur(data);
         double[][] gx = new double[height][width];
         double[][] gy = new double[height][width];
         double[][] magnitude = new double[height][width];
@@ -135,12 +121,12 @@ public final class Segmentation2D {
             for (int x = 0; x < width; x++) {
                 int xm = Math.max(0, x - 1);
                 int xp = Math.min(width - 1, x + 1);
-                double dx = (blurred[ym][xp] - blurred[ym][xm])
-                        + 2.0 * (blurred[y][xp] - blurred[y][xm])
-                        + (blurred[yp][xp] - blurred[yp][xm]);
-                double dy = (blurred[ym][xm] - blurred[yp][xm])
-                        + 2.0 * (blurred[ym][x] - blurred[yp][x])
-                        + (blurred[ym][xp] - blurred[yp][xp]);
+                double dx = (data[ym][xp] - data[ym][xm])
+                        + 2.0 * (data[y][xp] - data[y][xm])
+                        + (data[yp][xp] - data[yp][xm]);
+                double dy = (data[ym][xm] - data[yp][xm])
+                        + 2.0 * (data[ym][x] - data[yp][x])
+                        + (data[ym][xp] - data[yp][xp]);
                 gx[y][x] = dx;
                 gy[y][x] = dy;
                 double value = Math.hypot(dx, dy);
@@ -215,27 +201,6 @@ public final class Segmentation2D {
             }
         }
         return inside;
-    }
-
-    /** Convolves the image with a 5x5 Gaussian kernel (border replicated). */
-    private static double[][] gaussianBlur(double[][] data) {
-        int height = data.length;
-        int width = data[0].length;
-        double[][] result = new double[height][width];
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                double sum = 0.0;
-                for (int ky = -2; ky <= 2; ky++) {
-                    for (int kx = -2; kx <= 2; kx++) {
-                        int ny = Math.max(0, Math.min(height - 1, y + ky));
-                        int nx = Math.max(0, Math.min(width - 1, x + kx));
-                        sum += data[ny][nx] * GAUSSIAN[ky + 2][kx + 2];
-                    }
-                }
-                result[y][x] = sum / GAUSSIAN_SUM;
-            }
-        }
-        return result;
     }
 
     /** Thins edges by keeping only local gradient maxima along the edge normal. */
