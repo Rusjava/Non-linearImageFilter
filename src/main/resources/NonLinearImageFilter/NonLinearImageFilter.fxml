@@ -91,26 +91,26 @@
                 </TitledPane>
                 <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
                         text="%NonLinearImageFilter.jPanelAction.border.title">
-                    <VBox spacing="6">
+                    <VBox spacing="6" maxHeight="Infinity">
                         <Button fx:id="imageButton" text="%NonLinearImageFilter.jButtonImage.text"
-                                maxWidth="Infinity" onAction="#onInitialize"/>
+                                maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS" onAction="#onInitialize"/>
                         <Button fx:id="filterButton" text="%NonLinearImageFilter.jButtonStart.text"
-                                maxWidth="Infinity" onAction="#onFilter"/>
+                                maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS" onAction="#onFilter"/>
                     </VBox>
                 </TitledPane>
                 <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
                         text="%NonLinearImageFilter.jPanelSpace.border.title">
                     <VBox spacing="6">
-                        <ProgressBar fx:id="progressBar" maxWidth="Infinity" progress="0"/>
+                        <ProgressBar fx:id="progressBar" maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS" progress="0"/>
                         <CheckBox fx:id="nonLinearCheckBox"
                                 text="%NonLinearImageFilter.jCheckBoxNonLinear.text"/>
                     </VBox>
                 </TitledPane>
                 <TitledPane collapsible="false" maxHeight="Infinity" HBox.hgrow="ALWAYS"
                         text="%NonLinearImageFilter.jPanelSegmentation.border.title">
-                    <VBox spacing="6" alignment="CENTER">
+                    <VBox spacing="6" alignment="CENTER" maxHeight="Infinity">
                         <Button fx:id="segmentButton" text="%NonLinearImageFilter.jButtonSegment.text"
-                                maxWidth="Infinity" onAction="#onSegment"/>
+                                maxWidth="Infinity" maxHeight="Infinity" VBox.vgrow="ALWAYS" onAction="#onSegment"/>
                     </VBox>
                 </TitledPane>
             </HBox>
