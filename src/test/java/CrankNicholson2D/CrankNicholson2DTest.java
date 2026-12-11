@@ -16,6 +16,7 @@
  */
 package CrankNicholson2D;
 
+import FilteringAndSegnetationMethods.CrankNicholson2D;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Arrays;

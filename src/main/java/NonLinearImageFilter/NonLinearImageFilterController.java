@@ -16,7 +16,8 @@
  */
 package NonLinearImageFilter;
 
-import CrankNicholson2D.CrankNicholson2D;
+import FilteringAndSegnetationMethods.Segmentation2D;
+import FilteringAndSegnetationMethods.CrankNicholson2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBuffer;
 import java.io.BufferedReader;
