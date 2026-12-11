@@ -5,8 +5,10 @@ Demonstration project for the non-linear Gaussian filtering of images.
 The application loads or generates a grayscale image, applies 2D non-linear
 diffusion (an edge-preserving Gaussian filter based on a Crank-Nicolson
 alternating-direction-implicit scheme with a gradient-dependent diffusion
-coefficient), and then segments the result by thresholding into intracellular
-and intercellular regions with summary statistics.
+coefficient), and then segments the result into intracellular and
+intercellular regions with summary statistics. Segmentation can be performed by
+brightness thresholding or by Sobel or Canny edge detection (followed by a
+border flood-fill to close edges into regions).
 
 The user interface is built with JavaFX and FXML (editable in Scene Builder);
 the numerical core is plain Java and independent of the UI toolkit.

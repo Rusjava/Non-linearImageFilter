@@ -33,7 +33,8 @@ version: 4.0
         TIFF, PNG, GIF, and JPEG files (RGB images are converted to grayscale
         automatically) or generated as test images. Filtered images can be saved
         as text, TIFF, PNG, or GIF files or as MP4 video, and can be segmented
-        into light and dark regions with a mask.</p>
+        into regions by brightness thresholding or by Sobel or Canny edge
+        detection.</p>
 </div>
 
 <div class="content">
@@ -80,11 +81,29 @@ version: 4.0
 
     <h2>Segmentation</h2>
     <p>Click <b>Segment</b> or use <em>Tools &gt; Segment the current image...</em>
-        to open the segmentation window, where a slider selects the threshold. The
-        initial threshold is suggested by minimising the sum of the within-class
-        standard deviations. The three panels show the mask and the parts of the
-        image inside and outside the masked region. Click <b>OK</b> to save the
-        mask and both images.</p>
+        to open the segmentation window. A <b>Segmentation method</b> selector
+        offers three algorithms:</p>
+    <ul>
+        <li><b>Threshold</b> - classifies each pixel by its brightness: pixels
+            brighter than the threshold form the masked (inside) region. The
+            initial threshold is suggested automatically by minimising the sum of
+            the within-class standard deviations.</li>
+        <li><b>Sobel operator</b> - computes the gradient magnitude at each pixel
+            and keeps the pixels whose gradient exceeds the threshold as edges.
+            The edges are then closed into regions by flood-filling from the
+            image border.</li>
+        <li><b>Canny edge detector</b> - refines the Sobel gradients with
+            non-maximum suppression, double thresholding and hysteresis to
+            produce thin, connected edges, which are likewise closed into
+            regions.</li>
+    </ul>
+    <p>The slider sets the threshold: for <b>Threshold</b> it is the brightness
+        threshold, and for the edge detectors it is the edge threshold. The three
+        panels show the mask and the parts of the image inside and outside the
+        masked region. Click <b>OK</b> to save the mask and both images.</p>
+    <p>Because the images are already denoised by linear or non-linear diffusion
+        before segmentation, the edge detectors do not apply an additional
+        Gaussian smoothing step.</p>
     <p>A previously created mask can be reused on other images loaded from text
         files with <em>Tools &gt; Load and segment...</em>. The two resulting
         images can be saved by clicking <b>OK</b>.</p>
