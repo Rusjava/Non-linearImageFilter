@@ -275,12 +275,15 @@ public class ThomsonJFrame extends javax.swing.JFrame {
      * @param maxValue the largest accepted value
      */
     private static void setDecimalFormatter(JFormattedTextField field, double minValue, double maxValue) {
+        // Read the initial text before installing the formatter, since
+        // setFormatterFactory resets the text to the (still null) value.
+        String initialText = field.getText().trim();
         DecimalFormat format = new DecimalFormat("0.####");
         DefaultFormatterFactory factory = new DefaultFormatterFactory(
                 new NumberFormatter(format), new NumberFormatter(format), new NumberFormatter(format));
         field.setFormatterFactory(factory);
         try {
-            field.setValue(Double.parseDouble(field.getText().trim()));
+            field.setValue(Double.parseDouble(initialText));
         } catch (NumberFormatException ex) {
             field.setValue(0.0);
         }
