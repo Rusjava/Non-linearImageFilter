@@ -33,7 +33,7 @@ import org.jcodec.api.awt.AWTSequenceEncoder;
  * frames.</p>
  *
  * @author Ruslan Feshchenko
- * @version 4.0
+ * @version 4.0.1
  */
 public final class ImagesToMovie {
 

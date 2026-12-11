@@ -79,7 +79,7 @@ import javafx.stage.FileChooser;
 /**
  * Controller for the JavaFX user interface.
  * @author Ruslan Feshchenko
- * @version 4.0
+ * @version 4.0.1
  */
 public final class NonLinearImageFilterController {
 
@@ -549,7 +549,7 @@ public final class NonLinearImageFilterController {
     private void onAbout(ActionEvent event) {
         String version = getClass().getPackage().getImplementationVersion();
         if (version == null) {
-            version = "3.1";
+            version = "4.0.1";
         }
 
         Label nameLabel = new Label(bundle.getString("NonLinearImageFilter.title"));
