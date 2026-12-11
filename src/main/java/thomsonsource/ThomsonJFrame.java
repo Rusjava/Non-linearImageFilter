@@ -21,6 +21,9 @@ import java.awt.*;
 import java.awt.event.ItemEvent;
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
+import javax.swing.text.DefaultFormatterFactory;
+import javax.swing.text.InternationalFormatter;
+import javax.swing.text.NumberFormatter;
 
 import java.util.Formatter;
 import java.io.File;
@@ -34,8 +37,6 @@ import java.util.IllegalFormatException;
 import java.util.concurrent.CancellationException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Date;
@@ -90,7 +91,6 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         this.xstep = 20.0 / xsize;
         this.ystep = 20.0 / ysize;
         this.estep = 2000 / xsize;
-        this.oldStrings = new HashMap<>();
         this.rayNumberBox = getIntegerFormattedTextField(1000, 1, 1000000);
         this.rayXAngleRangeBox = getDoubleFormattedTextField(0.5, 0.0, 100.0, false);
         this.rayYAngleRangeBox = getDoubleFormattedTextField(0.5, 0.0, 100.0, false);
@@ -214,6 +214,35 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         this.threadsNumberBox.setValue(new Integer(Runtime.getRuntime().availableProcessors()));
 
         initComponents();
+        // Install bounded decimal formatters on the input fields
+        setDecimalFormatter(energyvalue, 0.0, 3000.0);
+        setDecimalFormatter(phenergyvalue, 0.0, 10.0);
+        setDecimalFormatter(chargevalue, 0.0, 10.0);
+        setDecimalFormatter(spreadvalue, 0.0001, 2.0);
+        setDecimalFormatter(elengthvalue, 0.0, 1000.0);
+        setDecimalFormatter(pulseenergyvalue, 0.0, 100000.0);
+        setDecimalFormatter(pulselengthvalue, 0.0, 1000.0);
+        setDecimalFormatter(eemitxvalue, 0.01, 1000.0);
+        setDecimalFormatter(ebetaxvalue, 0.1, 100000.0);
+        setDecimalFormatter(pulserelvalue, 0.01, 1000.0);
+        setDecimalFormatter(pulsefreqvalue, 0.0, 100000000.0);
+        setDecimalFormatter(pulsedelayvalue, 0.0, 1000.0);
+        setDecimalFormatter(eshiftxvalue, 0.0, 10.0);
+        setDecimalFormatter(eshiftyvalue, 0.0, 10.0);
+        setDecimalFormatter(eshiftzvalue, 0.0, 1000.0);
+        setDecimalFormatter(pulseanglevalue, 0.0, 300.0);
+        setDecimalFormatter(ebetayvalue, 0.1, 100000.0);
+        setDecimalFormatter(eemityvalue, 0.01, 1000.0);
+        setDecimalFormatter(Brilminvalue, 0.0, 100000.0);
+        setDecimalFormatter(Brilmaxvalue, 0.0, 100000.0);
+        setDecimalFormatter(GFminvalue, 0.0, 100000.0);
+        setDecimalFormatter(GFmaxvalue, 0.0, 100000.0);
+        setDecimalFormatter(polminvalue, 0.0, 100000.0);
+        setDecimalFormatter(polmaxvalue, 0.0, 100000.0);
+        setDecimalFormatter(angleValue, 0.0, 100.0);
+        setDecimalFormatter(energyValue, 0.0, 100000.0);
+        setDecimalFormatter(polAngleValue, 0.0, 100.0);
+        setDecimalFormatter(polEnergyValue, 0.0, 100000.0);
         // Adding a listerner to the UI manager for skin update
         UIManager.addPropertyChangeListener(e -> {
             SwingUtilities.updateComponentTreeUI(this);
@@ -238,6 +267,46 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     }
 
     /**
+     * Installs a bounded decimal formatter on a JFormattedTextField and keeps
+     * its current (initial) text as the initial value.
+     *
+     * @param field the text field to configure
+     * @param minValue the smallest accepted value
+     * @param maxValue the largest accepted value
+     */
+    private static void setDecimalFormatter(JFormattedTextField field, double minValue, double maxValue) {
+        DecimalFormat format = new DecimalFormat("0.####");
+        DefaultFormatterFactory factory = new DefaultFormatterFactory(
+                new NumberFormatter(format), new NumberFormatter(format), new NumberFormatter(format));
+        field.setFormatterFactory(factory);
+        try {
+            field.setValue(Double.parseDouble(field.getText().trim()));
+        } catch (NumberFormatException ex) {
+            field.setValue(0.0);
+        }
+        InternationalFormatter[] formatters = {
+            (InternationalFormatter) factory.getEditFormatter(),
+            (InternationalFormatter) factory.getDisplayFormatter(),
+            (InternationalFormatter) factory.getDefaultFormatter()};
+        for (InternationalFormatter formatter : formatters) {
+            formatter.setMinimum(minValue);
+            formatter.setMaximum(maxValue);
+            formatter.setAllowsInvalid(true);
+            formatter.setCommitsOnValidEdit(false);
+        }
+    }
+
+    /**
+     * Returns the double value of a JFormattedTextField.
+     *
+     * @param field the text field to read
+     * @return the committed value
+     */
+    private static double valueOf(JFormattedTextField field) {
+        return ((Number) field.getValue()).doubleValue();
+    }
+
+    /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
      * regenerated by the Form Editor.
@@ -251,19 +320,19 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         BrillianceCalcBox = new javax.swing.JComboBox();
         BrillianceCalcStart = new javax.swing.JButton();
         BrillianceCalcSave = new javax.swing.JButton();
-        Brilminvalue = new javax.swing.JTextField();
+        Brilminvalue = new javax.swing.JFormattedTextField();
         Brilminvaluelabel = new javax.swing.JLabel();
         Brilminvalueunitlabel = new javax.swing.JLabel();
         Brilmaxvalueunitlabel = new javax.swing.JLabel();
-        Brilmaxvalue = new javax.swing.JTextField();
+        Brilmaxvalue = new javax.swing.JFormattedTextField();
         Brilmaxvaluelabel = new javax.swing.JLabel();
         jCheckBoxSpread = new javax.swing.JCheckBox();
         BrilProgressBar = new javax.swing.JProgressBar();
         jAngleLabel = new javax.swing.JLabel();
-        angleValue = new javax.swing.JTextField();
+        angleValue = new javax.swing.JFormattedTextField();
         angleValueUnitLable = new javax.swing.JLabel();
         jEnergyLabel = new javax.swing.JLabel();
-        energyValue = new javax.swing.JTextField();
+        energyValue = new javax.swing.JFormattedTextField();
         energyValueUnitLable = new javax.swing.JLabel();
         BrillianceCalcGraph = new javax.swing.JPanel();
         gfCalc = new javax.swing.JFrame();
@@ -271,11 +340,11 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         GFCalcBox = new javax.swing.JComboBox();
         GFCalcStart = new javax.swing.JButton();
         GFCalcSave = new javax.swing.JButton();
-        GFminvalue = new javax.swing.JTextField();
+        GFminvalue = new javax.swing.JFormattedTextField();
         GFminvaluelabel = new javax.swing.JLabel();
         GFminvalueunitlabel = new javax.swing.JLabel();
         GFmaxvalueunitlabel = new javax.swing.JLabel();
-        GFmaxvalue = new javax.swing.JTextField();
+        GFmaxvalue = new javax.swing.JFormattedTextField();
         GFmaxvaluelabel = new javax.swing.JLabel();
         GFProgressBar = new javax.swing.JProgressBar();
         GFValueSelectionBox = new javax.swing.JComboBox();
@@ -285,19 +354,19 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         polarizationCalcBox = new javax.swing.JComboBox();
         polarizationCalcStart = new javax.swing.JButton();
         polarizationCalcSave = new javax.swing.JButton();
-        polminvalue = new javax.swing.JTextField();
+        polminvalue = new javax.swing.JFormattedTextField();
         polminvaluelabel = new javax.swing.JLabel();
         polminvalueunitlabel = new javax.swing.JLabel();
         polmaxvalueunitlabel = new javax.swing.JLabel();
-        polmaxvalue = new javax.swing.JTextField();
+        polmaxvalue = new javax.swing.JFormattedTextField();
         polmaxvaluelabel = new javax.swing.JLabel();
         jPolCheckBoxSpread = new javax.swing.JCheckBox();
         polProgressBar = new javax.swing.JProgressBar();
         jPolAngleLabel = new javax.swing.JLabel();
-        polAngleValue = new javax.swing.JTextField();
+        polAngleValue = new javax.swing.JFormattedTextField();
         polAngleValueUnitLable = new javax.swing.JLabel();
         jPolEnergyLabel = new javax.swing.JLabel();
-        polEnergyValue = new javax.swing.JTextField();
+        polEnergyValue = new javax.swing.JFormattedTextField();
         polEnergyValueUnitLable = new javax.swing.JLabel();
         polarizationCalcGraph = new javax.swing.JPanel();
         rayProgressFrame = new javax.swing.JFrame();
@@ -310,47 +379,47 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         jPanel1 = new javax.swing.JPanel();
         jPanel_el = new javax.swing.JPanel();
         energylabel = new javax.swing.JLabel();
-        energyvalue = new javax.swing.JTextField();
+        energyvalue = new javax.swing.JFormattedTextField();
         energyunitlabel = new javax.swing.JLabel();
         chargelabel = new javax.swing.JLabel();
-        chargevalue = new javax.swing.JTextField();
+        chargevalue = new javax.swing.JFormattedTextField();
         chargeunitlabel = new javax.swing.JLabel();
         spreadlabel = new javax.swing.JLabel();
-        spreadvalue = new javax.swing.JTextField();
+        spreadvalue = new javax.swing.JFormattedTextField();
         elengthlabel = new javax.swing.JLabel();
-        elengthvalue = new javax.swing.JTextField();
+        elengthvalue = new javax.swing.JFormattedTextField();
         elengthunitlabel = new javax.swing.JLabel();
         eemitxlabel = new javax.swing.JLabel();
-        eemitxvalue = new javax.swing.JTextField();
+        eemitxvalue = new javax.swing.JFormattedTextField();
         eemitxunitlabel = new javax.swing.JLabel();
         ebetaxlabel = new javax.swing.JLabel();
-        ebetaxvalue = new javax.swing.JTextField();
+        ebetaxvalue = new javax.swing.JFormattedTextField();
         ebetaxunitlabel = new javax.swing.JLabel();
         eemitylabel = new javax.swing.JLabel();
-        eemityvalue = new javax.swing.JTextField();
+        eemityvalue = new javax.swing.JFormattedTextField();
         eemityunitlabel = new javax.swing.JLabel();
         chargeunitlabel1 = new javax.swing.JLabel();
         jPanel_ph = new javax.swing.JPanel();
         phenergylabel = new javax.swing.JLabel();
-        phenergyvalue = new javax.swing.JTextField();
+        phenergyvalue = new javax.swing.JFormattedTextField();
         phenergyunitlabel = new javax.swing.JLabel();
         pulseenergylabel = new javax.swing.JLabel();
-        pulseenergyvalue = new javax.swing.JTextField();
+        pulseenergyvalue = new javax.swing.JFormattedTextField();
         pulseenergyunitlabel = new javax.swing.JLabel();
         puslelengthlabel = new javax.swing.JLabel();
-        pulselengthvalue = new javax.swing.JTextField();
+        pulselengthvalue = new javax.swing.JFormattedTextField();
         pulselengthunitlabel = new javax.swing.JLabel();
         pulserellabel = new javax.swing.JLabel();
         pulsefreqlabel = new javax.swing.JLabel();
         pulsedelaylabel = new javax.swing.JLabel();
-        pulserelvalue = new javax.swing.JTextField();
-        pulsefreqvalue = new javax.swing.JTextField();
-        pulsedelayvalue = new javax.swing.JTextField();
+        pulserelvalue = new javax.swing.JFormattedTextField();
+        pulsefreqvalue = new javax.swing.JFormattedTextField();
+        pulsedelayvalue = new javax.swing.JFormattedTextField();
         pulserelunitlable = new javax.swing.JLabel();
         pulsefrequnitlabel = new javax.swing.JLabel();
         pulsedelayunitlabel = new javax.swing.JLabel();
         ebetayunitlabel = new javax.swing.JLabel();
-        ebetayvalue = new javax.swing.JTextField();
+        ebetayvalue = new javax.swing.JFormattedTextField();
         ebetaylabel = new javax.swing.JLabel();
         jPanel_exec = new javax.swing.JPanel();
         startbutton = new javax.swing.JButton();
@@ -371,10 +440,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         eshiftylabel = new javax.swing.JLabel();
         eshiftzlabel = new javax.swing.JLabel();
         pulseanglelabel = new javax.swing.JLabel();
-        eshiftxvalue = new javax.swing.JTextField();
-        eshiftyvalue = new javax.swing.JTextField();
-        eshiftzvalue = new javax.swing.JTextField();
-        pulseanglevalue = new javax.swing.JTextField();
+        eshiftxvalue = new javax.swing.JFormattedTextField();
+        eshiftyvalue = new javax.swing.JFormattedTextField();
+        eshiftzvalue = new javax.swing.JFormattedTextField();
+        pulseanglevalue = new javax.swing.JFormattedTextField();
         eshiftxunitlabel = new javax.swing.JLabel();
         eshiftyunitlabel = new javax.swing.JLabel();
         eshiftzunitlabel = new javax.swing.JLabel();
@@ -2304,7 +2373,6 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private ColorChart fluxChart, fluxCrossChart, xEnergyChart;
     private boolean working = false, rayWorking = false;
     private SwingWorker<Void, Void> mainWorker, rayWorker;
-    private Map<JTextField, String> oldStrings;
     JFormattedTextField rayNumberBox, rayXAngleRangeBox, rayYAngleRangeBox, rayMinEnergyBox, rayEnergyRangeBox,
             gfMonteCarloNumberBox, gfMonteCarloEmittanceNumberBox, numericallPrecisionBox, shiftFactorBox, xSizeBox, ySizeBox, xRangeBox,
             yRangeBox, xEnergyRangeBox, threadsNumberBox, ksi1Box, ksi2Box, ksi3Box;
@@ -2313,72 +2381,72 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void energyvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_energyvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setGamma(TestValueWithMemory(0, 3000, energyvalue, "50", oldStrings) / ElectronBunch.MC2);
+        ebunch.setGamma(valueOf(energyvalue) / ElectronBunch.MC2);
     }//GEN-LAST:event_energyvalueActionPerformed
 
     private void phenergyvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_phenergyvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setPhotonEnergy(TestValueWithMemory(0, 10, phenergyvalue, "1.204", oldStrings) * ElectronBunch.E);
+        lpulse.setPhotonEnergy(valueOf(phenergyvalue) * ElectronBunch.E);
     }//GEN-LAST:event_phenergyvalueActionPerformed
 
     private void energyvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_energyvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setGamma(TestValueWithMemory(0, 3000, energyvalue, "50", oldStrings) / ElectronBunch.MC2);
+        ebunch.setGamma(valueOf(energyvalue) / ElectronBunch.MC2);
     }//GEN-LAST:event_energyvalueFocusLost
 
     private void phenergyvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_phenergyvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setPhotonEnergy(TestValueWithMemory(0, 10, phenergyvalue, "1.204", oldStrings) * ElectronBunch.E);
+        lpulse.setPhotonEnergy(valueOf(phenergyvalue) * ElectronBunch.E);
     }//GEN-LAST:event_phenergyvalueFocusLost
 
     private void chargevalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_chargevalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setNumber(TestValueWithMemory(0, 10, chargevalue, "0.2", oldStrings) / ElectronBunch.E * 1e-9);
+        ebunch.setNumber(valueOf(chargevalue) / ElectronBunch.E * 1e-9);
     }//GEN-LAST:event_chargevalueActionPerformed
 
     private void chargevalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_chargevalueFocusLost
         // TODO add your handling code here:
-        ebunch.setNumber(TestValueWithMemory(0, 10, chargevalue, "0.2", oldStrings) / ElectronBunch.E * 1e-9);
+        ebunch.setNumber(valueOf(chargevalue) / ElectronBunch.E * 1e-9);
     }//GEN-LAST:event_chargevalueFocusLost
 
     private void spreadvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_spreadvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setDelgamma((double) TestValueWithMemory(0.0001, 2, spreadvalue, "0.25", oldStrings) / 200);
+        ebunch.setDelgamma((double) valueOf(spreadvalue) / 200);
     }//GEN-LAST:event_spreadvalueActionPerformed
 
     private void spreadvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_spreadvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setDelgamma((double) TestValueWithMemory(0.0001, 2, spreadvalue, "0.25", oldStrings) / 200);
+        ebunch.setDelgamma((double) valueOf(spreadvalue) / 200);
     }//GEN-LAST:event_spreadvalueFocusLost
 
     private void elengthvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_elengthvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setLength(TestValueWithMemory(0, 1000, elengthvalue, "10", oldStrings) * 3e-4 / 2);
+        ebunch.setLength(valueOf(elengthvalue) * 3e-4 / 2);
     }//GEN-LAST:event_elengthvalueActionPerformed
 
     private void elengthvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_elengthvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setLength(TestValueWithMemory(0, 1000, elengthvalue, "10", oldStrings) * 3e-4 / 2);
+        ebunch.setLength(valueOf(elengthvalue) * 3e-4 / 2);
     }//GEN-LAST:event_elengthvalueFocusLost
 
     private void pulseenergyvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulseenergyvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setPulseEnergy(TestValueWithMemory(0, 100000, pulseenergyvalue, "100", oldStrings) * 1e-3);
+        lpulse.setPulseEnergy(valueOf(pulseenergyvalue) * 1e-3);
     }//GEN-LAST:event_pulseenergyvalueActionPerformed
 
     private void pulseenergyvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulseenergyvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setPulseEnergy(TestValueWithMemory(0, 100000, pulseenergyvalue, "100", oldStrings) * 1e-3);
+        lpulse.setPulseEnergy(valueOf(pulseenergyvalue) * 1e-3);
     }//GEN-LAST:event_pulseenergyvalueFocusLost
 
     private void pulselengthvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulselengthvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setLength(TestValueWithMemory(0, 1000, pulselengthvalue, "10", oldStrings) * 3e-4 / 2);
+        lpulse.setLength(valueOf(pulselengthvalue) * 3e-4 / 2);
     }//GEN-LAST:event_pulselengthvalueActionPerformed
 
     private void pulselengthvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulselengthvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setLength(TestValueWithMemory(0, 1000, pulselengthvalue, "10", oldStrings) * 3e-4 / 2);
+        lpulse.setLength(valueOf(pulselengthvalue) * 3e-4 / 2);
     }//GEN-LAST:event_pulselengthvalueFocusLost
 
     private void startbuttonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_startbuttonActionPerformed
@@ -2499,22 +2567,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void eemitxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_eemitxvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setEpsx(TestValueWithMemory(0.01, 1000, eemitxvalue, "1", oldStrings) * 1e-6);
+        ebunch.setEpsx(valueOf(eemitxvalue) * 1e-6);
     }//GEN-LAST:event_eemitxvalueFocusLost
 
     private void eemitxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_eemitxvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setEpsx(TestValueWithMemory(0.01, 1000, eemitxvalue, "1", oldStrings) * 1e-6);
+        ebunch.setEpsx(valueOf(eemitxvalue) * 1e-6);
     }//GEN-LAST:event_eemitxvalueActionPerformed
 
     private void ebetaxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_ebetaxvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setBetax(TestValueWithMemory(0.1, 100000, ebetaxvalue, "20", oldStrings) * 1e-3);
+        ebunch.setBetax(valueOf(ebetaxvalue) * 1e-3);
     }//GEN-LAST:event_ebetaxvalueFocusLost
 
     private void ebetaxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ebetaxvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setBetax(TestValueWithMemory(0.1, 100000, ebetaxvalue, "20", oldStrings) * 1e-3);
+        ebunch.setBetax(valueOf(ebetaxvalue) * 1e-3);
     }//GEN-LAST:event_ebetaxvalueActionPerformed
 
     private void jSlider_pickupStateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jSlider_pickupStateChanged
@@ -2588,74 +2656,74 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void pulserelvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulserelvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setRlength(TestValueWithMemory(0.01, 1000, pulserelvalue, "0.35", oldStrings) * 1e-3);
+        lpulse.setRlength(valueOf(pulserelvalue) * 1e-3);
     }//GEN-LAST:event_pulserelvalueFocusLost
 
     private void pulserelvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulserelvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setRlength(TestValueWithMemory(0.01, 1000, pulserelvalue, "0.35", oldStrings) * 1e-3);
+        lpulse.setRlength(valueOf(pulserelvalue) * 1e-3);
     }//GEN-LAST:event_pulserelvalueActionPerformed
 
     private void pulsefreqvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulsefreqvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setFq(TestValueWithMemory(0, 100000000, pulsefreqvalue, "1000", oldStrings));
+        lpulse.setFq(valueOf(pulsefreqvalue));
     }//GEN-LAST:event_pulsefreqvalueFocusLost
 
     private void pulsefreqvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulsefreqvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setFq(TestValueWithMemory(0, 100000000, pulsefreqvalue, "1000", oldStrings));
+        lpulse.setFq(valueOf(pulsefreqvalue));
     }//GEN-LAST:event_pulsefreqvalueActionPerformed
 
     private void pulsedelayvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulsedelayvalueFocusLost
         // TODO add your handling code here:
-        lpulse.setDelay(TestValueWithMemory(0, 1000, pulsedelayvalue, "0", oldStrings) * 3e-4);
+        lpulse.setDelay(valueOf(pulsedelayvalue) * 3e-4);
     }//GEN-LAST:event_pulsedelayvalueFocusLost
 
     private void pulsedelayvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulsedelayvalueActionPerformed
         // TODO add your handling code here:
-        lpulse.setDelay(TestValueWithMemory(0, 1000, pulsedelayvalue, "0", oldStrings) * 3e-4);
+        lpulse.setDelay(valueOf(pulsedelayvalue) * 3e-4);
     }//GEN-LAST:event_pulsedelayvalueActionPerformed
 
     private void eshiftxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_eshiftxvalueFocusLost
         // TODO add your handling code here:
-        ebunch.getShift().set(0, TestValueWithMemory(0, 10, eshiftxvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(0, valueOf(eshiftxvalue) * 1e-3);
     }//GEN-LAST:event_eshiftxvalueFocusLost
 
     private void eshiftxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_eshiftxvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.getShift().set(0, TestValueWithMemory(0, 10, eshiftxvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(0, valueOf(eshiftxvalue) * 1e-3);
     }//GEN-LAST:event_eshiftxvalueActionPerformed
 
     private void eshiftyvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_eshiftyvalueFocusLost
         // TODO add your handling code here:
-        ebunch.getShift().set(1, TestValueWithMemory(0, 10, eshiftyvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(1, valueOf(eshiftyvalue) * 1e-3);
     }//GEN-LAST:event_eshiftyvalueFocusLost
 
     private void eshiftyvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_eshiftyvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.getShift().set(1, TestValueWithMemory(0, 10, eshiftyvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(1, valueOf(eshiftyvalue) * 1e-3);
     }//GEN-LAST:event_eshiftyvalueActionPerformed
 
     private void eshiftzvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_eshiftzvalueFocusLost
         // TODO add your handling code here:
-        ebunch.getShift().set(2, TestValueWithMemory(0, 1000, eshiftzvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(2, valueOf(eshiftzvalue) * 1e-3);
     }//GEN-LAST:event_eshiftzvalueFocusLost
 
     private void eshiftzvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_eshiftzvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.getShift().set(2, TestValueWithMemory(0, 1000, eshiftzvalue, "0", oldStrings) * 1e-3);
+        ebunch.getShift().set(2, valueOf(eshiftzvalue) * 1e-3);
     }//GEN-LAST:event_eshiftzvalueActionPerformed
 
     private void pulseanglevalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_pulseanglevalueFocusLost
         // TODO add your handling code here:
-        Double value = TestValueWithMemory(0, 300, pulseanglevalue, "52", oldStrings) * 1e-3;
+        Double value = valueOf(pulseanglevalue) * 1e-3;
         lpulse.getDirection().set(2, Math.cos(value));
         lpulse.getDirection().set(1, Math.sin(value));
     }//GEN-LAST:event_pulseanglevalueFocusLost
 
     private void pulseanglevalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_pulseanglevalueActionPerformed
         // TODO add your handling code here:
-        Double value = TestValueWithMemory(0, 300, pulseanglevalue, "52", oldStrings) * 1e-3;
+        Double value = valueOf(pulseanglevalue) * 1e-3;
         lpulse.getDirection().set(2, Math.cos(value));
         lpulse.getDirection().set(1, Math.sin(value));
     }//GEN-LAST:event_pulseanglevalueActionPerformed
@@ -2891,10 +2959,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         brilForm.selectedItemIndex = sInd;
         Brilminvalueunitlabel.setText(brilForm.valueUnitLabels[sInd]);
         Brilmaxvalueunitlabel.setText(brilForm.valueUnitLabels[sInd]);
-        Brilminvalue.setText(brilForm.minValues[sInd]);
-        Brilmaxvalue.setText(brilForm.maxValues[sInd]);
-        brilForm.minValue = Float.parseFloat(Brilminvalue.getText());
-        brilForm.maxValue = Float.parseFloat(Brilmaxvalue.getText());
+        Brilminvalue.setValue(Double.parseDouble(brilForm.minValues[sInd]));
+        Brilmaxvalue.setValue(Double.parseDouble(brilForm.maxValues[sInd]));
+        brilForm.minValue = valueOf(Brilminvalue);
+        brilForm.maxValue = valueOf(Brilmaxvalue);
         switch (sInd) {
             case 10:
                 angleValue.setEnabled(true);
@@ -2912,22 +2980,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void BrilmaxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BrilmaxvalueActionPerformed
         // TODO add your handling code here:
-        brilForm.maxValue = TestValueWithMemory(0, 100000, Brilmaxvalue, brilForm.maxValues[brilForm.selectedItemIndex], oldStrings);
+        brilForm.maxValue = valueOf(Brilmaxvalue);
     }//GEN-LAST:event_BrilmaxvalueActionPerformed
 
     private void BrilminvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BrilminvalueActionPerformed
         // TODO add your handling code here:
-        brilForm.minValue = TestValueWithMemory(0, 100000, Brilminvalue, brilForm.minValues[brilForm.selectedItemIndex], oldStrings);
+        brilForm.minValue = valueOf(Brilminvalue);
     }//GEN-LAST:event_BrilminvalueActionPerformed
 
     private void BrilminvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_BrilminvalueFocusLost
         // TODO add your handling code here:
-        brilForm.minValue = TestValueWithMemory(0, 100000, Brilminvalue, brilForm.minValues[brilForm.selectedItemIndex], oldStrings);
+        brilForm.minValue = valueOf(Brilminvalue);
     }//GEN-LAST:event_BrilminvalueFocusLost
 
     private void BrilmaxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_BrilmaxvalueFocusLost
         // TODO add your handling code here:
-        brilForm.maxValue = TestValueWithMemory(0, 100000, Brilmaxvalue, brilForm.maxValues[brilForm.selectedItemIndex], oldStrings);
+        brilForm.maxValue = valueOf(Brilmaxvalue);
     }//GEN-LAST:event_BrilmaxvalueFocusLost
 
     private void jMenuItemExitActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemExitActionPerformed
@@ -3186,10 +3254,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         gfForm.selectedItemIndex = sInd;
         GFminvalueunitlabel.setText(gfForm.valueUnitLabels[sInd]);
         GFmaxvalueunitlabel.setText(gfForm.valueUnitLabels[sInd]);
-        GFminvalue.setText(gfForm.minValues[sInd]);
-        GFmaxvalue.setText(gfForm.maxValues[sInd]);
-        gfForm.minValue = Float.parseFloat(GFminvalue.getText());
-        gfForm.maxValue = Float.parseFloat(GFmaxvalue.getText());
+        GFminvalue.setValue(Double.parseDouble(gfForm.minValues[sInd]));
+        GFmaxvalue.setValue(Double.parseDouble(gfForm.maxValues[sInd]));
+        gfForm.minValue = valueOf(GFminvalue);
+        gfForm.maxValue = valueOf(GFmaxvalue);
     }//GEN-LAST:event_GFCalcBoxActionPerformed
 
     private void GFCalcStartActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_GFCalcStartActionPerformed
@@ -3337,22 +3405,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void GFminvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_GFminvalueFocusLost
         // TODO add your handling code here:
-        gfForm.minValue = TestValueWithMemory(0, 100000, GFminvalue, gfForm.minValues[gfForm.selectedItemIndex], oldStrings);
+        gfForm.minValue = valueOf(GFminvalue);
     }//GEN-LAST:event_GFminvalueFocusLost
 
     private void GFminvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_GFminvalueActionPerformed
         // TODO add your handling code here:
-        gfForm.minValue = TestValueWithMemory(0, 100000, GFminvalue, gfForm.minValues[gfForm.selectedItemIndex], oldStrings);
+        gfForm.minValue = valueOf(GFminvalue);
     }//GEN-LAST:event_GFminvalueActionPerformed
 
     private void GFmaxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_GFmaxvalueFocusLost
         // TODO add your handling code here:
-        gfForm.maxValue = TestValueWithMemory(0, 100000, GFmaxvalue, gfForm.maxValues[gfForm.selectedItemIndex], oldStrings);
+        gfForm.maxValue = valueOf(GFmaxvalue);
     }//GEN-LAST:event_GFmaxvalueFocusLost
 
     private void GFmaxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_GFmaxvalueActionPerformed
         // TODO add your handling code here:
-        gfForm.maxValue = TestValueWithMemory(0, 100000, GFmaxvalue, gfForm.maxValues[gfForm.selectedItemIndex], oldStrings);
+        gfForm.maxValue = valueOf(GFmaxvalue);
     }//GEN-LAST:event_GFmaxvalueActionPerformed
 
     private void jCheckBoxSpreadActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jCheckBoxSpreadActionPerformed
@@ -3386,12 +3454,12 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void ebetayvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_ebetayvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setBetay(TestValueWithMemory(0.1, 100000, ebetayvalue, "20", oldStrings) * 1e-3);
+        ebunch.setBetay(valueOf(ebetayvalue) * 1e-3);
     }//GEN-LAST:event_ebetayvalueFocusLost
 
     private void ebetayvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_ebetayvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setBetay(TestValueWithMemory(0.1, 100000, ebetayvalue, "20", oldStrings) * 1e-3);
+        ebunch.setBetay(valueOf(ebetayvalue) * 1e-3);
     }//GEN-LAST:event_ebetayvalueActionPerformed
 
     private void jMenuItemNumericalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemNumericalActionPerformed
@@ -3456,22 +3524,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void angleValueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_angleValueFocusLost
         // TODO add your handling code here:
-        brilForm.angle = TestValueWithMemory(0, 100, angleValue, "0", oldStrings);
+        brilForm.angle = valueOf(angleValue);
     }//GEN-LAST:event_angleValueFocusLost
 
     private void angleValueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_angleValueActionPerformed
         // TODO add your handling code here:
-        brilForm.angle = TestValueWithMemory(0, 100, angleValue, "0", oldStrings);
+        brilForm.angle = valueOf(angleValue);
     }//GEN-LAST:event_angleValueActionPerformed
 
     private void energyValueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_energyValueFocusLost
         // TODO add your handling code here:
-        brilForm.energy = TestValueWithMemory(0, 100000, energyValue, "46", oldStrings);
+        brilForm.energy = valueOf(energyValue);
     }//GEN-LAST:event_energyValueFocusLost
 
     private void energyValueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_energyValueActionPerformed
         // TODO add your handling code here:
-        brilForm.energy = TestValueWithMemory(0, 100000, energyValue, "46", oldStrings);
+        brilForm.energy = valueOf(energyValue);
     }//GEN-LAST:event_energyValueActionPerformed
 
     private void jRadioButtonMenuItemUnPolarizedItemStateChanged(java.awt.event.ItemEvent evt) {//GEN-FIRST:event_jRadioButtonMenuItemUnPolarizedItemStateChanged
@@ -3560,10 +3628,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         polForm.selectedItemIndex = sInd;
         polminvalueunitlabel.setText(polForm.valueUnitLabels[sInd]);
         polmaxvalueunitlabel.setText(polForm.valueUnitLabels[sInd]);
-        polminvalue.setText(polForm.minValues[sInd]);
-        polmaxvalue.setText(polForm.maxValues[sInd]);
-        polForm.minValue = Float.parseFloat(polminvalue.getText());
-        polForm.maxValue = Float.parseFloat(polmaxvalue.getText());
+        polminvalue.setValue(Double.parseDouble(polForm.minValues[sInd]));
+        polmaxvalue.setValue(Double.parseDouble(polForm.maxValues[sInd]));
+        polForm.minValue = valueOf(polminvalue);
+        polForm.maxValue = valueOf(polmaxvalue);
         switch (sInd) {
             case 10:
                 polAngleValue.setEnabled(true);
@@ -3737,22 +3805,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void polminvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_polminvalueFocusLost
         // TODO add your handling code here:
-        polForm.minValue = TestValueWithMemory(0, 100000, polminvalue, polForm.minValues[polForm.selectedItemIndex], oldStrings);
+        polForm.minValue = valueOf(polminvalue);
     }//GEN-LAST:event_polminvalueFocusLost
 
     private void polminvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_polminvalueActionPerformed
         // TODO add your handling code here:
-        polForm.minValue = TestValueWithMemory(0, 100000, polminvalue, polForm.minValues[polForm.selectedItemIndex], oldStrings);
+        polForm.minValue = valueOf(polminvalue);
     }//GEN-LAST:event_polminvalueActionPerformed
 
     private void polmaxvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_polmaxvalueFocusLost
         // TODO add your handling code here:
-        polForm.maxValue = TestValueWithMemory(0, 100000, polmaxvalue, polForm.maxValues[polForm.selectedItemIndex], oldStrings);
+        polForm.maxValue = valueOf(polmaxvalue);
     }//GEN-LAST:event_polmaxvalueFocusLost
 
     private void polmaxvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_polmaxvalueActionPerformed
         // TODO add your handling code here:
-        polForm.maxValue = TestValueWithMemory(0, 100000, polmaxvalue, polForm.maxValues[polForm.selectedItemIndex], oldStrings);
+        polForm.maxValue = valueOf(polmaxvalue);
     }//GEN-LAST:event_polmaxvalueActionPerformed
 
     private void jPolCheckBoxSpreadActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jPolCheckBoxSpreadActionPerformed
@@ -3762,22 +3830,22 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void polAngleValueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_polAngleValueFocusLost
         // TODO add your handling code here:
-        polForm.angle = TestValueWithMemory(0, 100, polAngleValue, "0", oldStrings);
+        polForm.angle = valueOf(polAngleValue);
     }//GEN-LAST:event_polAngleValueFocusLost
 
     private void polAngleValueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_polAngleValueActionPerformed
         // TODO add your handling code here:
-        polForm.angle = TestValueWithMemory(0, 100, polAngleValue, "0", oldStrings);
+        polForm.angle = valueOf(polAngleValue);
     }//GEN-LAST:event_polAngleValueActionPerformed
 
     private void polEnergyValueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_polEnergyValueFocusLost
         // TODO add your handling code here:
-        polForm.energy = TestValueWithMemory(0, 100000, polEnergyValue, "46", oldStrings);
+        polForm.energy = valueOf(polEnergyValue);
     }//GEN-LAST:event_polEnergyValueFocusLost
 
     private void polEnergyValueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_polEnergyValueActionPerformed
         // TODO add your handling code here:
-        polForm.energy = TestValueWithMemory(0, 100000, polEnergyValue, "46", oldStrings);
+        polForm.energy = valueOf(polEnergyValue);
     }//GEN-LAST:event_polEnergyValueActionPerformed
 
     private void jMenuItemPolarizationActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jMenuItemPolarizationActionPerformed
@@ -3787,12 +3855,12 @@ public class ThomsonJFrame extends javax.swing.JFrame {
 
     private void eemityvalueFocusLost(java.awt.event.FocusEvent evt) {//GEN-FIRST:event_eemityvalueFocusLost
         // TODO add your handling code here:
-        ebunch.setEpsy(TestValueWithMemory(0.01, 1000, eemityvalue, "1", oldStrings) * 1e-6);
+        ebunch.setEpsy(valueOf(eemityvalue) * 1e-6);
     }//GEN-LAST:event_eemityvalueFocusLost
 
     private void eemityvalueActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_eemityvalueActionPerformed
         // TODO add your handling code here:
-        ebunch.setEpsy(TestValueWithMemory(0.01, 1000, eemityvalue, "1", oldStrings) * 1e-6);
+        ebunch.setEpsy(valueOf(eemityvalue) * 1e-6);
     }//GEN-LAST:event_eemityvalueActionPerformed
 
     private void GFValueSelectionBoxActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_GFValueSelectionBoxActionPerformed
@@ -4260,10 +4328,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private javax.swing.JButton BrillianceCalcSave;
     private javax.swing.JButton BrillianceCalcStart;
     private javax.swing.JPanel BrillianceParam;
-    private javax.swing.JTextField Brilmaxvalue;
+    private javax.swing.JFormattedTextField Brilmaxvalue;
     private javax.swing.JLabel Brilmaxvaluelabel;
     private javax.swing.JLabel Brilmaxvalueunitlabel;
-    private javax.swing.JTextField Brilminvalue;
+    private javax.swing.JFormattedTextField Brilminvalue;
     private javax.swing.JLabel Brilminvaluelabel;
     private javax.swing.JLabel Brilminvalueunitlabel;
     private javax.swing.JComboBox GFCalcBox;
@@ -4273,15 +4341,15 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private javax.swing.JPanel GFParam;
     private javax.swing.JProgressBar GFProgressBar;
     private javax.swing.JComboBox GFValueSelectionBox;
-    private javax.swing.JTextField GFmaxvalue;
+    private javax.swing.JFormattedTextField GFmaxvalue;
     private javax.swing.JLabel GFmaxvaluelabel;
     private javax.swing.JLabel GFmaxvalueunitlabel;
-    private javax.swing.JTextField GFminvalue;
+    private javax.swing.JFormattedTextField GFminvalue;
     private javax.swing.JLabel GFminvaluelabel;
     private javax.swing.JLabel GFminvalueunitlabel;
     private javax.swing.JMenuItem HelpItem;
     private javax.swing.JProgressBar MainProgressBar;
-    private javax.swing.JTextField angleValue;
+    private javax.swing.JFormattedTextField angleValue;
     private javax.swing.JLabel angleValueUnitLable;
     private javax.swing.JFrame brillianceCalc;
     private javax.swing.ButtonGroup buttonGroupPolarization;
@@ -4289,36 +4357,36 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private javax.swing.JLabel chargelabel;
     private javax.swing.JLabel chargeunitlabel;
     private javax.swing.JLabel chargeunitlabel1;
-    private javax.swing.JTextField chargevalue;
+    private javax.swing.JFormattedTextField chargevalue;
     private javax.swing.JLabel ebetaxlabel;
     private javax.swing.JLabel ebetaxunitlabel;
-    private javax.swing.JTextField ebetaxvalue;
+    private javax.swing.JFormattedTextField ebetaxvalue;
     private javax.swing.JLabel ebetaylabel;
     private javax.swing.JLabel ebetayunitlabel;
-    private javax.swing.JTextField ebetayvalue;
+    private javax.swing.JFormattedTextField ebetayvalue;
     private javax.swing.JLabel eemitxlabel;
     private javax.swing.JLabel eemitxunitlabel;
-    private javax.swing.JTextField eemitxvalue;
+    private javax.swing.JFormattedTextField eemitxvalue;
     private javax.swing.JLabel eemitylabel;
     private javax.swing.JLabel eemityunitlabel;
-    private javax.swing.JTextField eemityvalue;
+    private javax.swing.JFormattedTextField eemityvalue;
     private javax.swing.JLabel elengthlabel;
     private javax.swing.JLabel elengthunitlabel;
-    private javax.swing.JTextField elengthvalue;
-    private javax.swing.JTextField energyValue;
+    private javax.swing.JFormattedTextField elengthvalue;
+    private javax.swing.JFormattedTextField energyValue;
     private javax.swing.JLabel energyValueUnitLable;
     private javax.swing.JLabel energylabel;
     private javax.swing.JLabel energyunitlabel;
-    private javax.swing.JTextField energyvalue;
+    private javax.swing.JFormattedTextField energyvalue;
     private javax.swing.JLabel eshiftxlabel;
     private javax.swing.JLabel eshiftxunitlabel;
-    private javax.swing.JTextField eshiftxvalue;
+    private javax.swing.JFormattedTextField eshiftxvalue;
     private javax.swing.JLabel eshiftylabel;
     private javax.swing.JLabel eshiftyunitlabel;
-    private javax.swing.JTextField eshiftyvalue;
+    private javax.swing.JFormattedTextField eshiftyvalue;
     private javax.swing.JLabel eshiftzlabel;
     private javax.swing.JLabel eshiftzunitlabel;
-    private javax.swing.JTextField eshiftzvalue;
+    private javax.swing.JFormattedTextField eshiftzvalue;
     private javax.swing.JFrame gfCalc;
     private javax.swing.JLabel jAngleLabel;
     private javax.swing.JCheckBoxMenuItem jCheckBoxMenuItemCompton;
@@ -4380,10 +4448,10 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private javax.swing.JTabbedPane jTabbedPane1;
     private javax.swing.JLabel phenergylabel;
     private javax.swing.JLabel phenergyunitlabel;
-    private javax.swing.JTextField phenergyvalue;
-    private javax.swing.JTextField polAngleValue;
+    private javax.swing.JFormattedTextField phenergyvalue;
+    private javax.swing.JFormattedTextField polAngleValue;
     private javax.swing.JLabel polAngleValueUnitLable;
-    private javax.swing.JTextField polEnergyValue;
+    private javax.swing.JFormattedTextField polEnergyValue;
     private javax.swing.JLabel polEnergyValueUnitLable;
     private javax.swing.JProgressBar polProgressBar;
     private javax.swing.JFrame polarizationCalc;
@@ -4392,33 +4460,33 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private javax.swing.JButton polarizationCalcSave;
     private javax.swing.JButton polarizationCalcStart;
     private javax.swing.JPanel polarizationParam;
-    private javax.swing.JTextField polmaxvalue;
+    private javax.swing.JFormattedTextField polmaxvalue;
     private javax.swing.JLabel polmaxvaluelabel;
     private javax.swing.JLabel polmaxvalueunitlabel;
-    private javax.swing.JTextField polminvalue;
+    private javax.swing.JFormattedTextField polminvalue;
     private javax.swing.JLabel polminvaluelabel;
     private javax.swing.JLabel polminvalueunitlabel;
     private javax.swing.JLabel pulseanglelabel;
     private javax.swing.JLabel pulseangleunitlabel;
-    private javax.swing.JTextField pulseanglevalue;
+    private javax.swing.JFormattedTextField pulseanglevalue;
     private javax.swing.JLabel pulsedelaylabel;
     private javax.swing.JLabel pulsedelayunitlabel;
-    private javax.swing.JTextField pulsedelayvalue;
+    private javax.swing.JFormattedTextField pulsedelayvalue;
     private javax.swing.JLabel pulseenergylabel;
     private javax.swing.JLabel pulseenergyunitlabel;
-    private javax.swing.JTextField pulseenergyvalue;
+    private javax.swing.JFormattedTextField pulseenergyvalue;
     private javax.swing.JLabel pulsefreqlabel;
     private javax.swing.JLabel pulsefrequnitlabel;
-    private javax.swing.JTextField pulsefreqvalue;
+    private javax.swing.JFormattedTextField pulsefreqvalue;
     private javax.swing.JLabel pulselengthunitlabel;
-    private javax.swing.JTextField pulselengthvalue;
+    private javax.swing.JFormattedTextField pulselengthvalue;
     private javax.swing.JLabel pulserellabel;
     private javax.swing.JLabel pulserelunitlable;
-    private javax.swing.JTextField pulserelvalue;
+    private javax.swing.JFormattedTextField pulserelvalue;
     private javax.swing.JLabel puslelengthlabel;
     private javax.swing.JFrame rayProgressFrame;
     private javax.swing.JLabel spreadlabel;
-    private javax.swing.JTextField spreadvalue;
+    private javax.swing.JFormattedTextField spreadvalue;
     private javax.swing.JButton startbutton;
     private javax.swing.JLabel totalFluxAngleLabel;
     private javax.swing.JLabel totalFluxLabel;

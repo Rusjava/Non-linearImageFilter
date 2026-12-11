@@ -174,7 +174,7 @@
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="BrillianceCalcSaveActionPerformed"/>
               </Events>
             </Component>
-            <Component class="javax.swing.JTextField" name="Brilminvalue">
+            <Component class="javax.swing.JFormattedTextField" name="Brilminvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="0"/>
               </Properties>
@@ -199,7 +199,7 @@
                 <Property name="toolTipText" type="java.lang.String" value=""/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="Brilmaxvalue">
+            <Component class="javax.swing.JFormattedTextField" name="Brilmaxvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="100"/>
                 <Property name="toolTipText" type="java.lang.String" value=""/>
@@ -229,7 +229,7 @@
                 <Property name="text" type="java.lang.String" value="Angle"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="angleValue">
+            <Component class="javax.swing.JFormattedTextField" name="angleValue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="0"/>
               </Properties>
@@ -248,7 +248,7 @@
                 <Property name="text" type="java.lang.String" value="Energy"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="energyValue">
+            <Component class="javax.swing.JFormattedTextField" name="energyValue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="46"/>
                 <Property name="toolTipText" type="java.lang.String" value=""/>
@@ -427,7 +427,7 @@
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="GFCalcSaveActionPerformed"/>
               </Events>
             </Component>
-            <Component class="javax.swing.JTextField" name="GFminvalue">
+            <Component class="javax.swing.JFormattedTextField" name="GFminvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="0"/>
               </Properties>
@@ -451,7 +451,7 @@
                 <Property name="text" type="java.lang.String" value="mrad"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="GFmaxvalue">
+            <Component class="javax.swing.JFormattedTextField" name="GFmaxvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="60"/>
               </Properties>
@@ -682,7 +682,7 @@
                 <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="polarizationCalcSaveActionPerformed"/>
               </Events>
             </Component>
-            <Component class="javax.swing.JTextField" name="polminvalue">
+            <Component class="javax.swing.JFormattedTextField" name="polminvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="0"/>
               </Properties>
@@ -706,7 +706,7 @@
                 <Property name="text" type="java.lang.String" value="keV"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="polmaxvalue">
+            <Component class="javax.swing.JFormattedTextField" name="polmaxvalue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="100"/>
               </Properties>
@@ -735,7 +735,7 @@
                 <Property name="text" type="java.lang.String" value="Angle"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="polAngleValue">
+            <Component class="javax.swing.JFormattedTextField" name="polAngleValue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="0"/>
               </Properties>
@@ -754,7 +754,7 @@
                 <Property name="text" type="java.lang.String" value="Energy"/>
               </Properties>
             </Component>
-            <Component class="javax.swing.JTextField" name="polEnergyValue">
+            <Component class="javax.swing.JFormattedTextField" name="polEnergyValue">
               <Properties>
                 <Property name="text" type="java.lang.String" value="46"/>
                 <Property name="toolTipText" type="java.lang.String" value=""/>
@@ -1409,7 +1409,7 @@
                     <Property name="text" type="java.lang.String" value="Electron energy"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="energyvalue">
+                <Component class="javax.swing.JFormattedTextField" name="energyvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="50"/>
                   </Properties>
@@ -1428,7 +1428,7 @@
                     <Property name="text" type="java.lang.String" value="Charge"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="chargevalue">
+                <Component class="javax.swing.JFormattedTextField" name="chargevalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0.2"/>
                   </Properties>
@@ -1447,7 +1447,7 @@
                     <Property name="text" type="java.lang.String" value="Gamma-spread"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="spreadvalue">
+                <Component class="javax.swing.JFormattedTextField" name="spreadvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0.25"/>
                   </Properties>
@@ -1461,7 +1461,7 @@
                     <Property name="text" type="java.lang.String" value="Length"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="elengthvalue">
+                <Component class="javax.swing.JFormattedTextField" name="elengthvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="10"/>
                   </Properties>
@@ -1480,7 +1480,7 @@
                     <Property name="text" type="java.lang.String" value="X-emittance"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="eemitxvalue">
+                <Component class="javax.swing.JFormattedTextField" name="eemitxvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="1"/>
                   </Properties>
@@ -1499,7 +1499,7 @@
                     <Property name="text" type="java.lang.String" value="Beta x"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="ebetaxvalue">
+                <Component class="javax.swing.JFormattedTextField" name="ebetaxvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="20"/>
                   </Properties>
@@ -1518,7 +1518,7 @@
                     <Property name="text" type="java.lang.String" value="Y-emittance"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="eemityvalue">
+                <Component class="javax.swing.JFormattedTextField" name="eemityvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="1"/>
                   </Properties>
@@ -1654,7 +1654,7 @@
                     <Property name="text" type="java.lang.String" value="Photon energy"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="phenergyvalue">
+                <Component class="javax.swing.JFormattedTextField" name="phenergyvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="1.204"/>
                   </Properties>
@@ -1673,7 +1673,7 @@
                     <Property name="text" type="java.lang.String" value="Pulse energy"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulseenergyvalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulseenergyvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="100"/>
                   </Properties>
@@ -1692,7 +1692,7 @@
                     <Property name="text" type="java.lang.String" value="Pulse length"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulselengthvalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulselengthvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="10"/>
                   </Properties>
@@ -1721,7 +1721,7 @@
                     <Property name="text" type="java.lang.String" value="Delay"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulserelvalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulserelvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0.35"/>
                     <Property name="toolTipText" type="java.lang.String" value=""/>
@@ -1731,7 +1731,7 @@
                     <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="pulserelvalueActionPerformed"/>
                   </Events>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulsefreqvalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulsefreqvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="1000"/>
                   </Properties>
@@ -1740,7 +1740,7 @@
                     <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="pulsefreqvalueActionPerformed"/>
                   </Events>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulsedelayvalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulsedelayvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0"/>
                   </Properties>
@@ -1769,7 +1769,7 @@
                     <Property name="text" type="java.lang.String" value="mm"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="ebetayvalue">
+                <Component class="javax.swing.JFormattedTextField" name="ebetayvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="20"/>
                   </Properties>
@@ -2206,7 +2206,7 @@
                     <Property name="text" type="java.lang.String" value="Angle"/>
                   </Properties>
                 </Component>
-                <Component class="javax.swing.JTextField" name="eshiftxvalue">
+                <Component class="javax.swing.JFormattedTextField" name="eshiftxvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0"/>
                   </Properties>
@@ -2215,7 +2215,7 @@
                     <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="eshiftxvalueActionPerformed"/>
                   </Events>
                 </Component>
-                <Component class="javax.swing.JTextField" name="eshiftyvalue">
+                <Component class="javax.swing.JFormattedTextField" name="eshiftyvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0"/>
                   </Properties>
@@ -2224,7 +2224,7 @@
                     <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="eshiftyvalueActionPerformed"/>
                   </Events>
                 </Component>
-                <Component class="javax.swing.JTextField" name="eshiftzvalue">
+                <Component class="javax.swing.JFormattedTextField" name="eshiftzvalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="0"/>
                   </Properties>
@@ -2233,7 +2233,7 @@
                     <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="eshiftzvalueActionPerformed"/>
                   </Events>
                 </Component>
-                <Component class="javax.swing.JTextField" name="pulseanglevalue">
+                <Component class="javax.swing.JFormattedTextField" name="pulseanglevalue">
                   <Properties>
                     <Property name="text" type="java.lang.String" value="52"/>
                     <Property name="toolTipText" type="java.lang.String" value=""/>
