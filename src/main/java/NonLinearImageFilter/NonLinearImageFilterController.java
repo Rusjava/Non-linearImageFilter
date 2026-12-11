@@ -817,40 +817,65 @@ public final class NonLinearImageFilterController {
         dialog.setTitle(bundle.getString("NonLinearImageFilter.MaskOptions.title"));
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
+        ComboBox<String> methodBox = new ComboBox<>();
+        methodBox.getItems().addAll(
+                bundle.getString("SEGMENTATION_THRESHOLD"),
+                bundle.getString("SEGMENTATION_SOBEL"),
+                bundle.getString("SEGMENTATION_CANNY"));
+        methodBox.getSelectionModel().select(0);
+
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(8);
         grid.setPadding(new Insets(12));
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskSlider.text")), 0, 0);
-        grid.add(maskSlider, 1, 0);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jThresholdLable.text")), 0, 1);
-        grid.add(thresholdLabel, 1, 1);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel.text")), 0, 2);
-        grid.add(maskImage, 1, 2);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel1.text")), 0, 3);
-        grid.add(intraImage, 1, 3);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel2.text")), 0, 4);
-        grid.add(interImage, 1, 4);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskStatLabel1.text")), 0, 5);
-        grid.add(insideLabel, 1, 5);
-        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskStatLabel2.text")), 0, 6);
-        grid.add(outsideLabel, 1, 6);
+        int row = 0;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jComboSegmentMethod.text")), 0, row);
+        grid.add(methodBox, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskSlider.text")), 0, row);
+        grid.add(maskSlider, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jThresholdLable.text")), 0, row);
+        grid.add(thresholdLabel, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel.text")), 0, row);
+        grid.add(maskImage, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel1.text")), 0, row);
+        grid.add(intraImage, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskPanel2.text")), 0, row);
+        grid.add(interImage, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskStatLabel1.text")), 0, row);
+        grid.add(insideLabel, 1, row);
+        row++;
+        grid.add(new Label(bundle.getString("NonLinearImageFilter.jMaskStatLabel2.text")), 0, row);
+        grid.add(outsideLabel, 1, row);
         dialog.getDialogPane().setContent(grid);
 
         Runnable refresh = () -> {
             double pos = maskSlider.getValue();
             thresholdLabel.setText(Double.toString(pos));
-            List<double[][]> result = updateMaskPanel(data0, pos, maskImage, intraImage, interImage,
-                    insideLabel, outsideLabel);
+            List<double[][]> result;
+            switch (methodBox.getSelectionModel().getSelectedIndex()) {
+                case 1 -> result = updateSobelPanel(data0, pos, posmax, maskImage, intraImage,
+                        interImage, insideLabel, outsideLabel);
+                case 2 -> result = updateCannyPanel(data0, pos, posmax, maskImage, intraImage,
+                        interImage, insideLabel, outsideLabel);
+                default -> result = updateMaskPanel(data0, pos, maskImage, intraImage, interImage,
+                        insideLabel, outsideLabel);
+            }
             segmented[0] = result.get(0);
             segmented[1] = result.get(1);
             segmented[2] = result.get(2);
             maskdata = segmented[0];
         };
         maskSlider.valueProperty().addListener((obs, oldVal, newVal) -> refresh.run());
+        methodBox.valueProperty().addListener((obs, oldVal, newVal) -> refresh.run());
         refresh.run();
 
-        // Compute the suggested threshold in the background.
+        // Compute the suggested threshold in the background (threshold mode only).
         Task<Double> task = new Task<>() {
             @Override
             protected Double call() {
@@ -858,9 +883,11 @@ public final class NonLinearImageFilterController {
             }
         };
         task.setOnSucceeded(e -> {
-            double suggested = task.getValue();
-            maskSlider.setValue(suggested);
-            refresh.run();
+            if (methodBox.getSelectionModel().getSelectedIndex() == 0) {
+                double suggested = task.getValue();
+                maskSlider.setValue(suggested);
+                refresh.run();
+            }
         });
         Thread thread = new Thread(task, "threshold-search");
         thread.setDaemon(true);
@@ -878,6 +905,39 @@ public final class NonLinearImageFilterController {
 
     private List<double[][]> updateMaskPanel(double[][] data0, double pos, ImageView maskImage,
             ImageView intraImage, ImageView interImage, Label insideLabel, Label outsideLabel) {
+        int height = data0.length;
+        int width = data0[0].length;
+        boolean[][] inside = new boolean[height][width];
+        for (int i = 0; i < height; i++) {
+            for (int j = 0; j < width; j++) {
+                inside[i][j] = data0[i][j] > pos;
+            }
+        }
+        return buildSegmentationPanels(data0, inside, maskImage, intraImage, interImage,
+                insideLabel, outsideLabel);
+    }
+
+    private List<double[][]> updateSobelPanel(double[][] data0, double pos, double posmax,
+            ImageView maskImage, ImageView intraImage, ImageView interImage,
+            Label insideLabel, Label outsideLabel) {
+        boolean[][] edges = Segmentation2D.sobelEdges(data0, pos, posmax);
+        boolean[][] inside = Segmentation2D.insideRegions(edges);
+        return buildSegmentationPanels(data0, inside, maskImage, intraImage, interImage,
+                insideLabel, outsideLabel);
+    }
+
+    private List<double[][]> updateCannyPanel(double[][] data0, double pos, double posmax,
+            ImageView maskImage, ImageView intraImage, ImageView interImage,
+            Label insideLabel, Label outsideLabel) {
+        boolean[][] edges = Segmentation2D.cannyEdges(data0, pos, 0.4 * pos, posmax);
+        boolean[][] inside = Segmentation2D.insideRegions(edges);
+        return buildSegmentationPanels(data0, inside, maskImage, intraImage, interImage,
+                insideLabel, outsideLabel);
+    }
+
+    private List<double[][]> buildSegmentationPanels(double[][] data0, boolean[][] inside,
+            ImageView maskImage, ImageView intraImage, ImageView interImage,
+            Label insideLabel, Label outsideLabel) {
         double average1 = 0;
         double average2 = 0;
         double averagesq1 = 0;
@@ -893,7 +953,7 @@ public final class NonLinearImageFilterController {
         for (int i = 0; i < height; i++) {
             for (int j = 0; j < width; j++) {
                 double tmp = data0[i][j];
-                if (tmp > pos) {
+                if (inside[i][j]) {
                     mask[i][j] = maxImageValue;
                     intra[i][j] = tmp;
                     inter[i][j] = maxImageValue;
