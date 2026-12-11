@@ -211,7 +211,7 @@ public class ThomsonJFrame extends javax.swing.JFrame {
             "Pulse_energy_mJ", "Laser_pulse_length_ps", "Rayleigh_length_mm",
             "Pulse_frequency_MHz", "Delay_ps", "X-shift_mm",
             "Y-shift_mm", "Z-shift_mm", "Laser-electron_angle_mrad"};
-        this.threadsNumberBox.setValue(new Integer(Runtime.getRuntime().availableProcessors()));
+        this.threadsNumberBox.setValue(Integer.valueOf(Runtime.getRuntime().availableProcessors()));
 
         initComponents();
         // Install bounded decimal formatters on the input fields
