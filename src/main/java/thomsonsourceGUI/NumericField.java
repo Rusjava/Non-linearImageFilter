@@ -45,7 +45,20 @@ public final class NumericField {
      * @return the text field
      */
     public static TextField create(double init, double min, double max) {
-        TextField field = new TextField(FORMAT.format(init));
+        TextField field = new TextField();
+        configure(field, init);
+        return field;
+    }
+
+    /**
+     * Configures an existing text field (typically one instantiated by an
+     * FXML loader) with the initial value and a numeric input filter.
+     *
+     * @param field the text field to configure
+     * @param init the initial value
+     */
+    public static void configure(TextField field, double init) {
+        field.setText(FORMAT.format(init));
         UnaryOperator<TextFormatter.Change> filter = change -> {
             String text = change.getControlNewText();
             if (text.isEmpty() || text.matches("-?\\d*\\.?\\d*([eE][-+]?\\d+)?")) {
@@ -54,7 +67,6 @@ public final class NumericField {
             return null;
         };
         field.setTextFormatter(new TextFormatter<String>(filter));
-        return field;
     }
 
     /**

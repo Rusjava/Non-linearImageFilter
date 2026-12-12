@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -38,26 +39,22 @@ import com.lpi.shadowfileconverter.ShadowFiles;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.CustomMenuItem;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.Menu;
-import javafx.scene.control.MenuBar;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.ProgressBar;
-import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Slider;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TitledPane;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -121,39 +118,42 @@ public class ThomsonFX extends Application {
     private final LinearChartParam xenergycrossdata = new LinearChartParam();
 
     // Main-window numeric fields
-    private final TextField energyField = NumericField.create(50, 0, 3000);
-    private final TextField chargeField = NumericField.create(0.2, 0, 10);
-    private final TextField spreadField = NumericField.create(0.25, 0.0001, 2);
-    private final TextField elengthField = NumericField.create(10, 0, 1000);
-    private final TextField eemitxField = NumericField.create(1, 0.01, 1000);
-    private final TextField ebetaxField = NumericField.create(20, 0.1, 100000);
-    private final TextField eemityField = NumericField.create(1, 0.01, 1000);
-    private final TextField ebetayField = NumericField.create(20, 0.1, 100000);
-    private final TextField phenergyField = NumericField.create(1.204, 0, 10);
-    private final TextField pulseenergyField = NumericField.create(100, 0, 100000);
-    private final TextField pulselengthField = NumericField.create(10, 0, 1000);
-    private final TextField pulserelField = NumericField.create(0.35, 0.01, 1000);
-    private final TextField pulsefreqField = NumericField.create(1000, 0, 100000000);
-    private final TextField pulsedelayField = NumericField.create(0, 0, 1000);
-    private final TextField eshiftxField = NumericField.create(0, 0, 10);
-    private final TextField eshiftyField = NumericField.create(0, 0, 10);
-    private final TextField eshiftzField = NumericField.create(0, 0, 1000);
-    private final TextField pulseangleField = NumericField.create(52, 0, 300);
+    @FXML private TextField energyField;
+    @FXML private TextField chargeField;
+    @FXML private TextField spreadField;
+    @FXML private TextField elengthField;
+    @FXML private TextField eemitxField;
+    @FXML private TextField ebetaxField;
+    @FXML private TextField eemityField;
+    @FXML private TextField ebetayField;
+    @FXML private TextField phenergyField;
+    @FXML private TextField pulseenergyField;
+    @FXML private TextField pulselengthField;
+    @FXML private TextField pulserelField;
+    @FXML private TextField pulsefreqField;
+    @FXML private TextField pulsedelayField;
+    @FXML private TextField eshiftxField;
+    @FXML private TextField eshiftyField;
+    @FXML private TextField eshiftzField;
+    @FXML private TextField pulseangleField;
 
     // Chart viewers and controls
-    private ChartViewer fluxViewer;
-    private ChartViewer fluxCrossViewer;
-    private ChartViewer energyViewer;
-    private ChartViewer energyCrossViewer;
-    private ChartViewer fluxColorBar;
-    private ChartViewer fluxCrossColorBar;
-    private ChartViewer energyColorBar;
-    private Slider pickupSlider;
-    private Label totalFluxLabel = new Label("Total flux:");
-    private Label totalFluxAngleLabel = new Label("Within limits: ");
-    private Label energyTitle = new Label("X-ray photon energy");
-    private ProgressBar mainProgressBar = new ProgressBar(0);
-    private Button startButton = new Button("Start");
+    @FXML private ChartViewer fluxViewer;
+    @FXML private ChartViewer fluxCrossViewer;
+    @FXML private ChartViewer energyViewer;
+    @FXML private ChartViewer energyCrossViewer;
+    @FXML private ChartViewer fluxColorBar;
+    @FXML private ChartViewer fluxCrossColorBar;
+    @FXML private ChartViewer energyColorBar;
+    @FXML private Slider pickupSlider;
+    @FXML private Label totalFluxLabel;
+    @FXML private Label totalFluxAngleLabel;
+    @FXML private Label energyTitle;
+    @FXML private ProgressBar mainProgressBar;
+    @FXML private Button startButton;
+    @FXML private CheckMenuItem spreadCheckItem;
+    @FXML private CheckMenuItem monteCarloCheckItem;
+    @FXML private CheckMenuItem comptonCheckItem;
     private Task<Void> mainTask;
     private Task<Void> crossSectionTask;
 
@@ -183,93 +183,51 @@ public class ThomsonFX extends Application {
         primaryStage = stage;
         stage.setTitle("TSourceXG");
         stage.setMinWidth(750);
-
-        BorderPane root = new BorderPane();
-        root.setTop(buildMenuBar());
-        root.setCenter(buildMainContent());
-        root.setBottom(buildStatusBar());
-
-        Scene scene = new Scene(root);
-        stage.setScene(scene);
-        stage.show();
+        try {
+            FXMLLoader loader = new FXMLLoader(ThomsonFX.class.getResource("/fxml/main.fxml"));
+            loader.setController(this);
+            BorderPane root = loader.load();
+            Scene scene = new Scene(root);
+            stage.setScene(scene);
+            stage.show();
+        } catch (IOException ex) {
+            Logger.getLogger(ThomsonFX.class.getName()).log(Level.SEVERE, "Unable to load the main window layout", ex);
+        }
     }
 
-    private MenuBar buildMenuBar() {
-        Menu fileMenu = new Menu("File");
-        MenuItem saveItem = new MenuItem("Save parameters");
-        saveItem.setOnAction(e -> saveParameters());
-        MenuItem loadItem = new MenuItem("Load parameters");
-        loadItem.setOnAction(e -> loadParameters());
-        MenuItem exitItem = new MenuItem("Exit");
-        exitItem.setOnAction(e -> Platform.exit());
-        fileMenu.getItems().addAll(saveItem, loadItem, new SeparatorMenuItem(), exitItem);
+    /**
+     * Invoked by the FXML loader after the {@code @FXML} fields are injected.
+     * Applies the numeric input filters and wires up the controls that cannot
+     * be expressed declaratively.
+     */
+    @FXML
+    private void initialize() {
+        NumericField.configure(energyField, 50);
+        NumericField.configure(chargeField, 0.2);
+        NumericField.configure(spreadField, 0.25);
+        NumericField.configure(elengthField, 10);
+        NumericField.configure(eemitxField, 1);
+        NumericField.configure(ebetaxField, 20);
+        NumericField.configure(eemityField, 1);
+        NumericField.configure(ebetayField, 20);
+        NumericField.configure(phenergyField, 1.204);
+        NumericField.configure(pulseenergyField, 100);
+        NumericField.configure(pulselengthField, 10);
+        NumericField.configure(pulserelField, 0.35);
+        NumericField.configure(pulsefreqField, 1000);
+        NumericField.configure(pulsedelayField, 0);
+        NumericField.configure(eshiftxField, 0);
+        NumericField.configure(eshiftyField, 0);
+        NumericField.configure(eshiftzField, 0);
+        NumericField.configure(pulseangleField, 52);
 
-        Menu calcMenu = new Menu("Calculation");
-        MenuItem brilItem = new MenuItem("Brilliance...");
-        brilItem.setOnAction(e -> openCalcBox(CalcKind.BRILLIANCE));
-        MenuItem gfItem = new MenuItem("Geometric factor...");
-        gfItem.setOnAction(e -> openCalcBox(CalcKind.GEOMETRIC_FACTOR));
-        MenuItem polItem = new MenuItem("Polarization...");
-        polItem.setOnAction(e -> openCalcBox(CalcKind.POLARIZATION));
-        calcMenu.getItems().addAll(brilItem, gfItem, polItem);
+        mainProgressBar.setMaxWidth(Double.MAX_VALUE);
 
-        Menu shadowMenu = new Menu("Shadow");
-        MenuItem sourceItem = new MenuItem("Source...");
-        sourceItem.setOnAction(e -> generateRays());
-        MenuItem paramItem = new MenuItem("Parameters...");
-        paramItem.setOnAction(e -> showRayParameters());
-        shadowMenu.getItems().addAll(sourceItem, paramItem);
+        // Keep the physics state in sync with the initial menu check boxes.
+        tsource.seteSpread(spreadCheckItem.isSelected());
+        tsource.setIsMonteCarlo(monteCarloCheckItem.isSelected());
+        tsource.setIsCompton(comptonCheckItem.isSelected());
 
-        Menu optionsMenu = new Menu("Options");
-        MenuItem laserPolItem = new MenuItem("Laser polarization...");
-        laserPolItem.setOnAction(e -> showLaserPolarization());
-        MenuItem graphItem = new MenuItem("Graph parameters...");
-        graphItem.setOnAction(e -> showGraphParameters());
-        MenuItem numericalItem = new MenuItem("Numerical parameters...");
-        numericalItem.setOnAction(e -> showNumericalParameters());
-        CustomMenuItem spreadItem = checkMenuItem("Velocity spread", true, tsource::seteSpread);
-        CustomMenuItem monteCarloItem = checkMenuItem("Monte-Carlo", true, tsource::setIsMonteCarlo);
-        CustomMenuItem comptonItem = checkMenuItem("Compton", true, tsource::setIsCompton);
-        optionsMenu.getItems().addAll(laserPolItem, graphItem, numericalItem,
-                new SeparatorMenuItem(), spreadItem, monteCarloItem, comptonItem);
-
-        Menu helpMenu = new Menu("Help");
-        MenuItem helpItem = new MenuItem("Help topics...");
-        helpItem.setOnAction(e -> showHelp());
-        MenuItem aboutItem = new MenuItem("About...");
-        aboutItem.setOnAction(e -> showAbout());
-        helpMenu.getItems().addAll(helpItem, aboutItem);
-
-        return new MenuBar(fileMenu, calcMenu, shadowMenu, optionsMenu, helpMenu);
-    }
-
-    private static CustomMenuItem checkMenuItem(String label, boolean initial, java.util.function.Consumer<Boolean> action) {
-        CheckBox box = new CheckBox(label);
-        box.setSelected(initial);
-        box.setOnAction(e -> action.accept(box.isSelected()));
-        CustomMenuItem item = new CustomMenuItem(box);
-        item.setHideOnClick(false);
-        return item;
-    }
-
-    private VBox buildMainContent() {
-        // Parameter panels side by side
-        HBox paramBox = new HBox(8,
-                buildParameterPanel("Electron bunch", electronGrid()),
-                buildParameterPanel("Laser pulse", laserGrid()),
-                buildParameterPanel("Relative position", positionGrid()));
-        paramBox.setPadding(new Insets(6));
-        paramBox.setAlignment(Pos.TOP_LEFT);
-
-        // Flux and energy tabs
-        Tab fluxTab = new Tab("Flux", buildChartTab("flux"));
-        Tab energyTab = new Tab("Energy", buildChartTab("energy"));
-        TabPane tabs = new TabPane(fluxTab, energyTab);
-        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-
-        // Slider and status row
-        pickupSlider = new Slider(0, 100, sliderposition);
-        pickupSlider.setBlockIncrement(1);
         pickupSlider.valueProperty().addListener((obs, oldV, newV) -> {
             sliderposition = newV.intValue();
             if (!pickupSlider.isValueChanging()) {
@@ -283,123 +241,44 @@ public class ThomsonFX extends Application {
                 recomputeCrossSection();
             }
         });
-
-        VBox bottom = new VBox(4, pickupSlider, new HBox(8, totalFluxLabel, totalFluxAngleLabel));
-        bottom.setPadding(new Insets(6));
-
-        VBox content = new VBox(6, paramBox, tabs, bottom);
-        return content;
     }
 
-    private TitledPane buildParameterPanel(String title, GridPane grid) {
-        TitledPane pane = new TitledPane(title, grid);
-        pane.setAnimated(false);
-        return pane;
+    @FXML
+    private void exit() {
+        Platform.exit();
     }
 
-    private GridPane electronGrid() {
-        GridPane grid = parameterGrid();
-        addRow(grid, 0, "Energy, MeV", energyField);
-        addRow(grid, 1, "Charge, nC", chargeField);
-        addRow(grid, 2, "Gamma-spread", spreadField);
-        addRow(grid, 3, "Length, ps", elengthField);
-        addRow(grid, 4, "X-emittance, mm*mrad", eemitxField);
-        addRow(grid, 5, "Beta x, mm", ebetaxField);
-        addRow(grid, 6, "Y-emittance, mm*mrad", eemityField);
-        addRow(grid, 7, "Beta y, mm", ebetayField);
-        return grid;
+    @FXML
+    private void openBrilliance() {
+        openCalcBox(CalcKind.BRILLIANCE);
     }
 
-    private GridPane laserGrid() {
-        GridPane grid = parameterGrid();
-        addRow(grid, 0, "Photon energy, eV", phenergyField);
-        addRow(grid, 1, "Pulse energy, mJ", pulseenergyField);
-        addRow(grid, 2, "Length, ps", pulselengthField);
-        addRow(grid, 3, "Rayleigh length, mm", pulserelField);
-        addRow(grid, 4, "Pulse frequency, Hz", pulsefreqField);
-        addRow(grid, 5, "Delay, ps", pulsedelayField);
-        return grid;
+    @FXML
+    private void openGeometricFactor() {
+        openCalcBox(CalcKind.GEOMETRIC_FACTOR);
     }
 
-    private GridPane positionGrid() {
-        GridPane grid = parameterGrid();
-        addRow(grid, 0, "X-shift, mm", eshiftxField);
-        addRow(grid, 1, "Y-shift, mm", eshiftyField);
-        addRow(grid, 2, "Z-shift, mm", eshiftzField);
-        addRow(grid, 3, "Angle, mrad", pulseangleField);
-        return grid;
+    @FXML
+    private void openPolarization() {
+        openCalcBox(CalcKind.POLARIZATION);
     }
 
-    private static GridPane parameterGrid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(4);
-        grid.setVgap(2);
-        ColumnConstraints col0 = new ColumnConstraints();
-        col0.setMinWidth(130);
-        ColumnConstraints col1 = new ColumnConstraints();
-        col1.setPrefWidth(80);
-        grid.getColumnConstraints().addAll(col0, col1);
-        return grid;
+    @FXML
+    private void onSpreadChanged() {
+        tsource.seteSpread(spreadCheckItem.isSelected());
     }
 
-    private static void addRow(GridPane grid, int row, String label, TextField field) {
-        grid.add(new Label(label), 0, row);
-        grid.add(field, 1, row);
+    @FXML
+    private void onMonteCarloChanged() {
+        tsource.setIsMonteCarlo(monteCarloCheckItem.isSelected());
     }
 
-    private BorderPane buildChartTab(String kind) {
-        BorderPane pane = new BorderPane();
-        if ("flux".equals(kind)) {
-            fluxViewer = new ChartViewer();
-            fluxColorBar = colorBarViewer();
-            fluxCrossViewer = new ChartViewer();
-            fluxCrossColorBar = colorBarViewer();
-            HBox left = colorChartWithBar(fluxViewer, fluxColorBar);
-            HBox right = colorChartWithBar(fluxCrossViewer, fluxCrossColorBar);
-            HBox box = new HBox(4, left, right);
-            HBox.setHgrow(left, Priority.ALWAYS);
-            HBox.setHgrow(right, Priority.ALWAYS);
-            pane.setCenter(box);
-        } else {
-            energyViewer = new ChartViewer();
-            energyColorBar = colorBarViewer();
-            energyCrossViewer = new ChartViewer();
-            HBox left = colorChartWithBar(energyViewer, energyColorBar);
-            HBox box = new HBox(4, left, energyCrossViewer);
-            HBox.setHgrow(left, Priority.ALWAYS);
-            HBox.setHgrow(energyCrossViewer, Priority.ALWAYS);
-            energyTitle.setPadding(new Insets(0, 0, 4, 0));
-            pane.setTop(energyTitle);
-            pane.setCenter(box);
-        }
-        return pane;
+    @FXML
+    private void onComptonChanged() {
+        tsource.setIsCompton(comptonCheckItem.isSelected());
     }
 
-    private static ChartViewer colorBarViewer() {
-        ChartViewer viewer = new ChartViewer();
-        viewer.setMinWidth(50);
-        viewer.setPrefWidth(60);
-        viewer.setMaxWidth(70);
-        return viewer;
-    }
-
-    private static HBox colorChartWithBar(ChartViewer chart, ChartViewer colorBar) {
-        chart.setMinSize(200, 200);
-        HBox box = new HBox(0, chart, colorBar);
-        HBox.setHgrow(chart, Priority.ALWAYS);
-        return box;
-    }
-
-    private HBox buildStatusBar() {
-        mainProgressBar.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(mainProgressBar, Priority.ALWAYS);
-        HBox box = new HBox(8, startButton, mainProgressBar);
-        box.setPadding(new Insets(6));
-        box.setAlignment(Pos.CENTER_LEFT);
-        startButton.setOnAction(e -> toggleComputation());
-        return box;
-    }
-
+    @FXML
     private void toggleComputation() {
         if ("Start".equals(startButton.getText())) {
             startButton.setText("Stop");
@@ -935,6 +814,7 @@ public class ThomsonFX extends Application {
 
     // ---- Ray generation ----
 
+    @FXML
     private void generateRays() {
         if (rayWorking) {
             return;
@@ -1025,6 +905,7 @@ public class ThomsonFX extends Application {
         new Thread(task).start();
     }
 
+    @FXML
     private void showRayParameters() {
         TextField numberField = NumericField.create(numberOfRays, 1, 1000000);
         TextField xAngleField = NumericField.create(rayXAnglerange * 1e3, 0, 100);
@@ -1046,12 +927,7 @@ public class ThomsonFX extends Application {
         grid.add(new Label("Max energy, keV:"), 0, 4);
         grid.add(maxEnergyField, 1, 4);
 
-        javafx.scene.control.Dialog<Button> dialog = new javafx.scene.control.Dialog<>();
-        dialog.setTitle("Shadow parameters");
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
-        dialog.setResultConverter(b -> b == javafx.scene.control.ButtonType.OK ? new Button() : null);
-        dialog.showAndWait().ifPresent(r -> {
+        showOkCancelDialog("Shadow parameters", grid).filter(ButtonType.OK::equals).ifPresent(r -> {
             numberOfRays = (int) NumericField.read(numberField, 1, 1000000, 1000);
             rayXAnglerange = NumericField.read(xAngleField, 0, 100, 0.5) * 1e-3;
             rayYAnglerange = NumericField.read(yAngleField, 0, 100, 0.5) * 1e-3;
@@ -1062,6 +938,7 @@ public class ThomsonFX extends Application {
 
     // ---- Options dialogs ----
 
+    @FXML
     private void showLaserPolarization() {
         TextField ksi1 = NumericField.create(lpulse.getPolarization()[0], -1, 1);
         TextField ksi2 = NumericField.create(lpulse.getPolarization()[1], -1, 1);
@@ -1077,11 +954,7 @@ public class ThomsonFX extends Application {
         grid.add(new Label("ksi3:"), 0, 2);
         grid.add(ksi3, 1, 2);
 
-        javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
-        dialog.setTitle("Laser light polarization");
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
-        dialog.showAndWait().ifPresent(r -> {
+        showOkCancelDialog("Laser light polarization", grid).filter(ButtonType.OK::equals).ifPresent(r -> {
             double k1 = NumericField.read(ksi1, -1, 1, 0);
             double k2 = NumericField.read(ksi2, -1, 1, 0);
             double k3 = NumericField.read(ksi3, -1, 1, 0);
@@ -1093,6 +966,7 @@ public class ThomsonFX extends Application {
         });
     }
 
+    @FXML
     private void showGraphParameters() {
         TextField xs = NumericField.create(xsize, 1, 10000);
         TextField ys = NumericField.create(ysize, 1, 10000);
@@ -1114,11 +988,7 @@ public class ThomsonFX extends Application {
         grid.add(new Label("xenergy-range, eV:"), 0, 4);
         grid.add(er, 1, 4);
 
-        javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
-        dialog.setTitle("Graphical parameters");
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
-        dialog.showAndWait().ifPresent(r -> {
+        showOkCancelDialog("Graphical parameters", grid).filter(ButtonType.OK::equals).ifPresent(r -> {
             xsize = (int) NumericField.read(xs, 1, 10000, 300);
             ysize = (int) NumericField.read(ys, 1, 10000, 200);
             xstep = NumericField.read(xr, 0, 100, 20) / xsize;
@@ -1127,6 +997,7 @@ public class ThomsonFX extends Application {
         });
     }
 
+    @FXML
     private void showNumericalParameters() {
         TextField gfN = NumericField.create(tsource.getNpGeometricFactor(), 1, 100000000);
         TextField emN = NumericField.create(tsource.getNpEmittance(), 1, 100000000);
@@ -1145,11 +1016,7 @@ public class ThomsonFX extends Application {
         grid.add(new Label("Threads:"), 0, 3);
         grid.add(threads, 1, 3);
 
-        javafx.scene.control.Dialog<Void> dialog = new javafx.scene.control.Dialog<>();
-        dialog.setTitle("Numerical parameters");
-        dialog.getDialogPane().setContent(grid);
-        dialog.getDialogPane().getButtonTypes().addAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
-        dialog.showAndWait().ifPresent(r -> {
+        showOkCancelDialog("Numerical parameters", grid).filter(ButtonType.OK::equals).ifPresent(r -> {
             tsource.setNpGeometricFactor((int) NumericField.read(gfN, 1, 100000000, 50000));
             tsource.setNpEmittance((int) NumericField.read(emN, 1, 100000000, 30000));
             tsource.setPrecision(NumericField.read(prec, 1e-10, 0.1, 1e-4));
@@ -1157,8 +1024,28 @@ public class ThomsonFX extends Application {
         });
     }
 
+    /**
+     * Shows a modal dialog with OK and Cancel buttons and returns the clicked
+     * button type, so the caller can distinguish OK from Cancel (and the X
+     * button, which maps to Cancel). The dialog is owned by the main window.
+     *
+     * @param title the dialog title
+     * @param content the dialog content node
+     * @return the clicked {@link ButtonType}, or empty if the dialog was closed
+     *         without a result
+     */
+    private Optional<ButtonType> showOkCancelDialog(String title, javafx.scene.Node content) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(primaryStage);
+        dialog.setTitle(title);
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        return dialog.showAndWait();
+    }
+
     // ---- Save / load parameters ----
 
+    @FXML
     private void saveParameters() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose a file to save Thompson source parameters");
@@ -1194,6 +1081,7 @@ public class ThomsonFX extends Application {
         }
     }
 
+    @FXML
     private void loadParameters() {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Choose a file to load Thompson source parameters from");
@@ -1234,6 +1122,7 @@ public class ThomsonFX extends Application {
 
     // ---- Help (kept as a Swing JTextPane viewer) ----
 
+    @FXML
     private void showHelp() {
         JTextPane textArea = new JTextPane();
         try {
@@ -1258,6 +1147,7 @@ public class ThomsonFX extends Application {
         JOptionPane.showMessageDialog(null, new Object[]{"Program description", scrollPane}, "Help", JOptionPane.INFORMATION_MESSAGE);
     }
 
+    @FXML
     private void showAbout() {
         String title = "Thomson source simulations";
         String version = getClass().getPackage() == null ? "" : getClass().getPackage().getImplementationVersion();
