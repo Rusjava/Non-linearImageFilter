@@ -173,6 +173,8 @@ public class ThomsonFX extends Application {
     private File bFile = null;
     private boolean rayWorking = false;
     private Stage primaryStage;
+    // Open calculation-box windows, closed together with the main window.
+    private final List<Stage> calcBoxStages = new ArrayList<>();
 
     private final String[] paramNames = new String[]{"Electron_energy_MeV", "Electron_bunch_charge_nQ",
         "Electron_bunch_relative_energy_spread_%", "Electron_bunch_length_ps",
@@ -190,6 +192,13 @@ public class ThomsonFX extends Application {
         primaryStage = stage;
         stage.setTitle("TSourceXG");
         stage.setMinWidth(750);
+        // Close any open calculation-box windows when the main window closes.
+        stage.setOnCloseRequest(e -> {
+            for (Stage box : calcBoxStages) {
+                box.close();
+            }
+            calcBoxStages.clear();
+        });
         try {
             FXMLLoader loader = new FXMLLoader(ThomsonFX.class.getResource("/fxml/main.fxml"));
             loader.setController(this);
@@ -423,6 +432,8 @@ public class ThomsonFX extends Application {
         box.setMinHeight(500);
         CalcBox calc = new CalcBox(kind, box);
         box.setScene(new Scene(calc.build()));
+        calcBoxStages.add(box);
+        box.setOnHidden(e -> calcBoxStages.remove(box));
         box.show();
     }
 

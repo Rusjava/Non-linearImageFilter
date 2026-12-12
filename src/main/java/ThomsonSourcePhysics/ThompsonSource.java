@@ -1142,8 +1142,9 @@ public class ThompsonSource implements Cloneable {
      */
     private class UnivariateVolumeFlux implements UnivariateFunction {
 
-        SimpleMatrix r0;
-        SimpleMatrix n0;
+        private final SimpleMatrix r0;
+        private final SimpleMatrix n0;
+        private final SimpleMatrix r = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
 
         public UnivariateVolumeFlux(SimpleMatrix r0, SimpleMatrix n0) {
             this.r0 = r0;
@@ -1156,8 +1157,10 @@ public class ThompsonSource implements Cloneable {
                 Thread.currentThread().interrupt();
                 return 0;
             }
-            SimpleMatrix r;
-            r = r0.plus(n0.scale(x));
+            // r = r0 + n0 * x, computed in place to avoid per-evaluation allocations.
+            r.set(0, r0.get(0) + n0.get(0) * x);
+            r.set(1, r0.get(1) + n0.get(1) * x);
+            r.set(2, r0.get(2) + n0.get(2) * x);
             double y = volumeFlux(r);
             if (n0.get(0) + n0.get(1) + n0.get(2) == 0) {
                 throw new LocalException(x);

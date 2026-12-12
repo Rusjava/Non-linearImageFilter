@@ -118,15 +118,14 @@ version: 2.2
         <p>The brilliance and polarization boxes also let you choose whether the transverse velocity
         spread of the electrons is taken into account. The observation angle and X-ray energy can be
         specified as well.</p>
+        <p>The calculation boxes are separate windows; they are closed automatically when the main
+        window is closed.</p>
 
         <h2><a name="shadow">Shadow menu</a></h2>
         <p>The <em>Shadow</em> menu generates a set of rays for use as an X-ray source in the SHADOW
         ray-tracing software. The number of rays and the angular and energy ranges are set in the
         <strong>Shadow &gt; Parameters...</strong> dialog. The generated ray set is saved in the
         binary SHADOW format.</p>
-        <p>The <strong>Shadow &gt; Polarization...</strong> dialog sets the polarization of the
-        generated rays: unpolarized, linear or circular, or calculated from the laser polarization
-        parameters and the other source parameters.</p>
 
         <h2><a name="options">Options menu</a></h2>
         <p>The <em>Options</em> menu provides access to additional graphical and numerical
@@ -136,13 +135,15 @@ version: 2.2
             <li><strong>Graph parameters...</strong> &ndash; additional graph parameters.</li>
             <li><strong>Numerical parameters...</strong> &ndash; the number of points in the Monte-Carlo
             calculation of the geometric factor and in the averaging over electron directions, the
-            numerical integration precision and the number of threads.</li>
+            numerical integration precision and the number of threads. The deterministic integration
+            uses an adaptive Gauss-Legendre scheme, and the Monte-Carlo averaging uses a low-discrepancy
+            (Sobol) sequence, so both are fast and smooth.</li>
             <li><strong>Velocity spread</strong> &ndash; whether the transverse velocity spread is taken
             into account in the main-window calculations and when generating rays for SHADOW.</li>
             <li><strong>Monte-Carlo</strong> &ndash; whether the averaging over electron directions is
-            done with the Monte-Carlo method rather than by direct integration.</li>
+            done with the Monte-Carlo method rather than by direct (deterministic) integration. The
+            Monte-Carlo method uses a low-discrepancy sequence, so its results are smooth and reproducible.</li>
             <li><strong>Compton</strong> &ndash; whether the Compton cross-sections are used.</li>
-            <li><strong>Skin</strong> &ndash; the look-and-feel of the application.</li>
         </ul>
 
         <h2><a name="help">Help menu</a></h2>
