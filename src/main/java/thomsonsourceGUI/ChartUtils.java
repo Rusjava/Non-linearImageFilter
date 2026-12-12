@@ -39,7 +39,43 @@ import org.jfree.data.xy.XYZDataset;
  */
 public final class ChartUtils {
 
+    /** Dark-theme background colour. */
+    private static final Color DARK_BACKGROUND = new Color(43, 43, 43);
+    /** Dark-theme gridline colour. */
+    private static final Color DARK_GRIDLINE = new Color(95, 95, 95);
+    /** Dark-theme text (axis labels and ticks) colour. */
+    private static final Color DARK_TEXT = new Color(220, 220, 220);
+
+    /** Whether the charts are drawn with a dark background. */
+    private static boolean darkTheme = false;
+
     private ChartUtils() {
+    }
+
+    /**
+     * Selects the light or dark colour scheme used by the chart factories.
+     *
+     * @param dark {@code true} for the dark scheme, {@code false} for light
+     */
+    public static void setDarkTheme(boolean dark) {
+        darkTheme = dark;
+    }
+
+    private static Color background() {
+        return darkTheme ? DARK_BACKGROUND : Color.white;
+    }
+
+    private static Color gridline() {
+        return darkTheme ? DARK_GRIDLINE : Color.black;
+    }
+
+    private static Color textColor() {
+        return darkTheme ? DARK_TEXT : Color.black;
+    }
+
+    private static void themeAxis(NumberAxis axis) {
+        axis.setLabelPaint(textColor());
+        axis.setTickLabelPaint(textColor());
     }
 
     /**
@@ -57,23 +93,25 @@ public final class ChartUtils {
         xAxis.setLowerMargin(0.0);
         xAxis.setUpperMargin(0.0);
         xAxis.setAutoRangeIncludesZero(false);
+        themeAxis(xAxis);
         NumberAxis yAxis = new NumberAxis(ylabel);
         yAxis.setStandardTickUnits(NumberAxis.createStandardTickUnits());
         yAxis.setLowerMargin(0.0);
         yAxis.setUpperMargin(0.0);
         yAxis.setAutoRangeIncludesZero(false);
+        themeAxis(yAxis);
         XYBlockRenderer renderer = new XYBlockRenderer();
         PaintScale scale = new JetPaintScale(0, data.getumax());
         renderer.setPaintScale(scale);
         renderer.setBlockHeight(data.getystep());
         renderer.setBlockWidth(data.getxstep());
         XYPlot plot = new XYPlot(dataset, xAxis, yAxis, renderer);
-        plot.setBackgroundPaint(Color.white);
+        plot.setBackgroundPaint(background());
         plot.setDomainGridlinesVisible(false);
-        plot.setRangeGridlinePaint(Color.black);
+        plot.setRangeGridlinePaint(gridline());
         JFreeChart chart = new JFreeChart(plot);
         chart.removeLegend();
-        chart.setBackgroundPaint(Color.white);
+        chart.setBackgroundPaint(background());
         return chart;
     }
 
@@ -173,13 +211,14 @@ public final class ChartUtils {
         PaintScale scale = new JetPaintScale(0, data.getumax());
         renderer.setPaintScale(scale);
         renderer.setBlockHeight((double) data.getumax() / (data.getysize() - 1));
+        themeAxis(yAxis);
         XYPlot plot = new XYPlot(dataset, xAxis, yAxis, renderer);
-        plot.setBackgroundPaint(Color.white);
+        plot.setBackgroundPaint(background());
         plot.setDomainGridlinesVisible(false);
-        plot.setRangeGridlinePaint(Color.black);
+        plot.setRangeGridlinePaint(gridline());
         JFreeChart chart = new JFreeChart("", plot);
         chart.removeLegend();
-        chart.setBackgroundPaint(Color.white);
+        chart.setBackgroundPaint(background());
         return chart;
     }
 
@@ -300,27 +339,29 @@ public final class ChartUtils {
         xAxis.setLowerMargin(0.0);
         xAxis.setUpperMargin(0.0);
         xAxis.setAutoRangeIncludesZero(false);
+        themeAxis(xAxis);
         NumberAxis yAxis = new NumberAxis(ylabel);
         yAxis.setStandardTickUnits(NumberAxis.createStandardTickUnits());
         yAxis.setLowerMargin(0.0);
         yAxis.setUpperMargin(0.0);
         yAxis.setAutoRangeIncludesZero(false);
+        themeAxis(yAxis);
         XYLineAndShapeRenderer renderer = new XYLineAndShapeRenderer();
         for (int i = 0; i < dataset.getSeriesCount(); i++) {
             renderer.setSeriesLinesVisible(i, true);
             renderer.setSeriesShapesVisible(i, false);
             renderer.setSeriesStroke(i, new BasicStroke(2.0f));
         }
-        renderer.setSeriesPaint(0, Color.BLUE);
-        renderer.setSeriesPaint(1, Color.GREEN);
-        renderer.setSeriesPaint(2, Color.MAGENTA);
-        renderer.setSeriesPaint(3, Color.BLACK);
+        renderer.setSeriesPaint(0, darkTheme ? Color.CYAN : Color.BLUE);
+        renderer.setSeriesPaint(1, darkTheme ? new Color(120, 220, 120) : Color.GREEN);
+        renderer.setSeriesPaint(2, darkTheme ? new Color(240, 130, 240) : Color.MAGENTA);
+        renderer.setSeriesPaint(3, darkTheme ? Color.WHITE : Color.BLACK);
         XYPlot plot = new XYPlot(dataset, xAxis, yAxis, renderer);
-        plot.setBackgroundPaint(Color.white);
-        plot.setRangeGridlinePaint(Color.black);
-        plot.setDomainGridlinePaint(Color.black);
+        plot.setBackgroundPaint(background());
+        plot.setRangeGridlinePaint(gridline());
+        plot.setDomainGridlinePaint(gridline());
         JFreeChart chart = new JFreeChart(plot);
-        chart.setBackgroundPaint(Color.white);
+        chart.setBackgroundPaint(background());
         return chart;
     }
 

@@ -8,12 +8,14 @@
 <?import javafx.scene.control.MenuBar?>
 <?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.ProgressBar?>
+<?import javafx.scene.control.RadioMenuItem?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.TitledPane?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -23,6 +25,9 @@
 
 <BorderPane xmlns="http://javafx.com/javafx/21.0.2" xmlns:fx="http://javafx.com/fxml/1"
             prefWidth="1000" prefHeight="700">
+    <fx:define>
+        <ToggleGroup fx:id="themeGroup"/>
+    </fx:define>
     <padding>
         <Insets top="10" right="10" bottom="10" left="10"/>
     </padding>
@@ -55,6 +60,14 @@
                         <MenuItem text="Laser polarization..." onAction="#showLaserPolarization"/>
                         <MenuItem text="Graph parameters..." onAction="#showGraphParameters"/>
                         <MenuItem text="Numerical parameters..." onAction="#showNumericalParameters"/>
+                        <Menu text="Theme">
+                            <items>
+                                <RadioMenuItem text="Light" toggleGroup="$themeGroup" selected="true"
+                                               onAction="#onLightTheme"/>
+                                <RadioMenuItem text="Dark" toggleGroup="$themeGroup"
+                                               onAction="#onDarkTheme"/>
+                            </items>
+                        </Menu>
                         <SeparatorMenuItem/>
                         <CheckMenuItem fx:id="spreadCheckItem" text="Velocity spread" selected="false"
                                        onAction="#onSpreadChanged"/>

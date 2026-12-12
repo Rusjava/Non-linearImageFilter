@@ -174,7 +174,11 @@ public class ThomsonFX extends Application {
     private boolean rayWorking = false;
     private Stage primaryStage;
     // Open calculation-box windows, closed together with the main window.
-    private final List<Stage> calcBoxStages = new ArrayList<>();
+    private final List<CalcBox> calcBoxes = new ArrayList<>();
+    // Scenes that receive the light/dark theme (main window + calculation boxes).
+    private final List<Scene> openScenes = new ArrayList<>();
+    private static final String DARK_THEME_CSS = "/fxml/dark-theme.css";
+    private boolean darkTheme = false;
 
     private final String[] paramNames = new String[]{"Electron_energy_MeV", "Electron_bunch_charge_nQ",
         "Electron_bunch_relative_energy_spread_%", "Electron_bunch_length_ps",
@@ -194,16 +198,17 @@ public class ThomsonFX extends Application {
         stage.setMinWidth(750);
         // Close any open calculation-box windows when the main window closes.
         stage.setOnCloseRequest(e -> {
-            for (Stage box : calcBoxStages) {
-                box.close();
+            for (CalcBox box : calcBoxes) {
+                box.stage.close();
             }
-            calcBoxStages.clear();
+            calcBoxes.clear();
         });
         try {
             FXMLLoader loader = new FXMLLoader(ThomsonFX.class.getResource("/fxml/main.fxml"));
             loader.setController(this);
             BorderPane root = loader.load();
             Scene scene = new Scene(root);
+            openScenes.add(scene);
             stage.setScene(scene);
             stage.show();
         } catch (IOException ex) {
@@ -292,6 +297,59 @@ public class ThomsonFX extends Application {
     @FXML
     private void onComptonChanged() {
         tsource.setIsCompton(comptonCheckItem.isSelected());
+    }
+
+    @FXML
+    private void onLightTheme() {
+        setTheme(false);
+    }
+
+    @FXML
+    private void onDarkTheme() {
+        setTheme(true);
+    }
+
+    /**
+     * Applies the chosen light or dark colour scheme to all open windows and
+     * re-draws the charts with the matching colours.
+     *
+     * @param dark {@code true} for the dark theme
+     */
+    private void setTheme(boolean dark) {
+        darkTheme = dark;
+        ChartUtils.setDarkTheme(dark);
+        applyThemeToAll();
+        refreshCharts();
+    }
+
+    private void applyTheme(Scene scene) {
+        if (darkTheme) {
+            if (!scene.getStylesheets().contains(DARK_THEME_CSS)) {
+                scene.getStylesheets().add(DARK_THEME_CSS);
+            }
+        } else {
+            scene.getStylesheets().remove(DARK_THEME_CSS);
+        }
+    }
+
+    private void applyThemeToAll() {
+        for (Scene scene : openScenes) {
+            applyTheme(scene);
+        }
+    }
+
+    /**
+     * Re-draws the charts (which are rendered with AWT colours rather than CSS)
+     * so they follow the selected theme. Only re-uses already-computed data.
+     */
+    private void refreshCharts() {
+        if (xenergydata.getudata() != null) {
+            refreshFluxCharts();
+            refreshEnergyCharts();
+        }
+        for (CalcBox box : calcBoxes) {
+            box.retheme();
+        }
     }
 
     @FXML
@@ -431,9 +489,15 @@ public class ThomsonFX extends Application {
         box.setMinWidth(800);
         box.setMinHeight(500);
         CalcBox calc = new CalcBox(kind, box);
-        box.setScene(new Scene(calc.build()));
-        calcBoxStages.add(box);
-        box.setOnHidden(e -> calcBoxStages.remove(box));
+        Scene scene = new Scene(calc.build());
+        box.setScene(scene);
+        applyTheme(scene);
+        calcBoxes.add(calc);
+        openScenes.add(scene);
+        box.setOnHidden(e -> {
+            calcBoxes.remove(calc);
+            openScenes.remove(scene);
+        });
         box.show();
     }
 
@@ -745,6 +809,24 @@ public class ThomsonFX extends Application {
             new Thread(worker).start();
         }
 
+        /**
+         * Re-draws the already-computed chart so its colours follow the
+         * selected theme (the charts are rendered with AWT colours, which the
+         * CSS theme does not affect).
+         */
+        private void retheme() {
+            if (chartParam.getData() == null) {
+                return;
+            }
+            JFreeChart chart = ChartUtils.createLineChart(
+                    ChartUtils.createLineDataset(chartParam, keys()),
+                    labels[paramBox.getSelectionModel().getSelectedIndex()], rangeLabel());
+            if (kind == CalcKind.POLARIZATION) {
+                chart.getXYPlot().getRangeAxis().setRange(-1.0, 1.0);
+            }
+            viewer.setChart(chart);
+        }
+
         private void save() {
             FileChooser chooser = new FileChooser();
             chooser.setTitle("Save data");
@@ -987,7 +1069,9 @@ public class ThomsonFX extends Application {
         Label flux = new Label("Flux:");
         VBox box = new VBox(8, bar, new HBox(8, stop, flux));
         box.setPadding(new Insets(10));
-        progress.setScene(new Scene(box));
+        Scene progressScene = new Scene(box);
+        applyTheme(progressScene);
+        progress.setScene(progressScene);
         progress.show();
 
         Task<Void> task = new Task<Void>() {
@@ -1186,6 +1270,9 @@ public class ThomsonFX extends Application {
         dialog.setTitle(title);
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (darkTheme) {
+            dialog.getDialogPane().getStylesheets().add(DARK_THEME_CSS);
+        }
         return dialog.showAndWait();
     }
 
@@ -1332,6 +1419,9 @@ public class ThomsonFX extends Application {
         dialog.setTitle("About TSourceXG");
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        if (darkTheme) {
+            dialog.getDialogPane().getStylesheets().add(DARK_THEME_CSS);
+        }
         dialog.showAndWait();
     }
 
@@ -1346,6 +1436,9 @@ public class ThomsonFX extends Application {
         alert.setTitle("Error");
         alert.setHeaderText(null);
         alert.setContentText(message);
+        if (darkTheme) {
+            alert.getDialogPane().getStylesheets().add(DARK_THEME_CSS);
+        }
         alert.showAndWait();
     }
 
