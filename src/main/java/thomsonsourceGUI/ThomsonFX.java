@@ -65,6 +65,7 @@ import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
@@ -204,16 +205,17 @@ public class ThomsonFX extends Application {
         primaryStage = stage;
         stage.setTitle("TSourceXG");
         stage.setMinWidth(750);
-        // Close any open calculation-box windows when the main window closes.
+        // Close any open calculation-box and secondary windows when the main
+        // window closes. Iterate over snapshots: each window's onHidden handler
+        // removes it from the list, which would otherwise cause a
+        // ConcurrentModificationException and leave orphaned windows behind.
         stage.setOnCloseRequest(e -> {
-            for (CalcBox box : calcBoxes) {
+            for (CalcBox box : new ArrayList<>(calcBoxes)) {
                 box.stage.close();
             }
-            calcBoxes.clear();
-            for (Stage win : extraWindows) {
+            for (Stage win : new ArrayList<>(extraWindows)) {
                 win.close();
             }
-            extraWindows.clear();
         });
         try {
             FXMLLoader loader = new FXMLLoader(ThomsonFX.class.getResource("/fxml/main.fxml"));
@@ -1066,8 +1068,12 @@ public class ThomsonFX extends Application {
         HBox controls = new HBox(8, startStop, bar, flux);
         bar.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(bar, Priority.ALWAYS);
+        flux.setMinWidth(Region.USE_PREF_SIZE);
         VBox content = new VBox(8, formatRow, controls);
         content.setPadding(new Insets(10));
+        // Wide enough for the window title and the full flux value; the box is
+        // not resizable, so the progress bar simply shrinks to make room.
+        content.setPrefWidth(540);
         Scene scene = new Scene(content);
         applyTheme(scene);
         box.setScene(scene);
