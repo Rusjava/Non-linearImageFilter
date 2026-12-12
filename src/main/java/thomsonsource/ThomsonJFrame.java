@@ -21,6 +21,7 @@ import java.awt.*;
 import java.awt.event.ItemEvent;
 import javax.swing.*;
 import javax.swing.border.TitledBorder;
+import javax.swing.event.HyperlinkEvent;
 import javax.swing.text.DefaultFormatterFactory;
 import javax.swing.text.InternationalFormatter;
 import javax.swing.text.NumberFormatter;
@@ -3442,6 +3443,15 @@ public class ThomsonJFrame extends javax.swing.JFrame {
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
+        // Make the table-of-contents links scroll to the matching section.
+        textArea.addHyperlinkListener(e -> {
+            if (e.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+                String ref = e.getDescription();
+                if (ref != null && ref.startsWith("#")) {
+                    textArea.scrollToReference(ref.substring(1));
+                }
+            }
+        });
         textArea.setPreferredSize(new Dimension(600, 400));
         textArea.setEditable(false);
 
