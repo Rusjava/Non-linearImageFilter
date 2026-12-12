@@ -43,7 +43,6 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -58,7 +57,9 @@ import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -438,15 +439,19 @@ public class ThomsonFX extends Application {
         private final ComboBox<String> gfModeBox = new ComboBox<>();
         private final Label minUnit = new Label();
         private final Label maxUnit = new Label();
+        private final Label angleUnit = new Label("mrad");
+        private final Label energyUnit = new Label("keV");
         private final Button calcButton = new Button("Calculate");
         private final Button saveButton = new Button("Save");
         private final ProgressBar progress = new ProgressBar(0);
         private final ChartViewer viewer;
         private final LinearChartParam chartParam = new LinearChartParam();
+        private TitledPane graphPane;
         private ThompsonSource clone;
         private Task<Void> worker;
 
         private final String[] labels;
+        private final String[] shortLabels;
         private final String[] units;
         private final double[] conversion;
         private final String[] minValues;
@@ -456,6 +461,9 @@ public class ThomsonFX extends Application {
             this.kind = kind;
             this.stage = stage;
             if (kind == CalcKind.BRILLIANCE) {
+                shortLabels = new String[]{"Laser-electron angle", "Delay", "Z-shift", "Beta function", "Emittance",
+                    "X-emittance", "Y-emittance", "Rayleigh length", "Waist semi-width", "Energy spread",
+                    "X-ray energy", "Observation angle"};
                 labels = new String[]{"Laser-electron angle, mrad", "Delay, ps", "Z-shift, mm", "beta, mm",
                     "eps, mm mrad", "X-eps, mm mrad", "Y-eps, mm mrad", "Reyleigh length, mm", "Waist semi-width, \u03BCm",
                     "\u0394\u03B3/\u03B3", "X-ray energy, keV", "Observation angle, mrad"};
@@ -465,6 +473,8 @@ public class ThomsonFX extends Application {
                 minValues = new String[]{"0", "0", "0", "10", "0.5", "0.5", "0.5", "0.3", "5", "0.1", "0", "0"};
                 maxValues = new String[]{"50", "100", "10", "50", "5", "5", "5", "3", "50", "1", "100", "5"};
             } else if (kind == CalcKind.GEOMETRIC_FACTOR) {
+                shortLabels = new String[]{"Laser-electron angle", "Delay", "Z-shift", "Beta function", "Emittance",
+                    "Rayleigh length", "Waist semi-width"};
                 labels = new String[]{"Angle, mrad", "Delay, ps", "Z-shift, mm", "beta, mm", "eps, mm mrad",
                     "Reyleigh length, mm", "Waist semi-width, \u03BCm"};
                 units = new String[]{"mrad", "ps", "mm", "mm", "mm mrad", "mm", "\u03BCm"};
@@ -472,6 +482,9 @@ public class ThomsonFX extends Application {
                 minValues = new String[]{"0", "0", "0", "10", "0.5", "0.3", "5"};
                 maxValues = new String[]{"50", "100", "10", "50", "5", "3", "50"};
             } else {
+                shortLabels = new String[]{"Laser-electron angle", "Delay", "Z-shift", "Beta function", "Emittance",
+                    "X-emittance", "Y-emittance", "Rayleigh length", "Waist semi-width", "Energy spread",
+                    "X-ray energy", "Observation angle"};
                 labels = new String[]{"Laser-electron angle, mrad", "Delay, ps", "Z-shift, mm", "beta, mm",
                     "eps, mm mrad", "X-eps, mm mrad", "Y-eps, mm mrad", "Reyleigh length, mm", "Waist semi-width, \u03BCm",
                     "\u0394\u03B3/\u03B3", "X-ray energy, keV", "Observation angle, mrad"};
@@ -482,23 +495,71 @@ public class ThomsonFX extends Application {
                 maxValues = new String[]{"50", "100", "10", "50", "5", "5", "5", "3", "50", "1", "100", "5"};
             }
             this.viewer = new ChartViewer();
-            paramBox.getItems().addAll(labels);
-            paramBox.getSelectionModel().select(0);
-            minField.setText(minValues[0]);
-            maxField.setText(maxValues[0]);
-            minUnit.setText(units[0]);
-            maxUnit.setText(units[0]);
+            viewer.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+            paramBox.getItems().addAll(shortLabels);
+            paramBox.setPrefWidth(320);
             if (kind == CalcKind.GEOMETRIC_FACTOR) {
                 gfModeBox.getItems().addAll("Full flux", "Geometric factor");
                 gfModeBox.getSelectionModel().select(0);
+                gfModeBox.setOnAction(e -> updateGfMode());
             }
-            paramBox.setOnAction(e -> {
-                int i = paramBox.getSelectionModel().getSelectedIndex();
-                minUnit.setText(units[i]);
-                maxUnit.setText(units[i]);
-                minField.setText(minValues[i]);
-                maxField.setText(maxValues[i]);
-            });
+            int defaultIndex = kind == CalcKind.GEOMETRIC_FACTOR ? 0 : 10;
+            paramBox.getSelectionModel().select(defaultIndex);
+            applyParameterSelection(defaultIndex);
+            paramBox.setOnAction(e -> applyParameterSelection(paramBox.getSelectionModel().getSelectedIndex()));
+        }
+
+        /**
+         * Updates the min/max value fields, their unit labels and the enabled
+         * state of the angle/energy fields when the selected parameter changes.
+         *
+         * @param index the newly selected parameter index
+         */
+        private void applyParameterSelection(int index) {
+            minUnit.setText(units[index]);
+            maxUnit.setText(units[index]);
+            minField.setText(minValues[index]);
+            maxField.setText(maxValues[index]);
+            if (kind != CalcKind.GEOMETRIC_FACTOR) {
+                switch (index) {
+                    case 10 -> {
+                        angleField.setDisable(false);
+                        energyField.setDisable(true);
+                    }
+                    case 11 -> {
+                        angleField.setDisable(true);
+                        energyField.setDisable(false);
+                    }
+                    default -> {
+                        angleField.setDisable(false);
+                        energyField.setDisable(false);
+                    }
+                }
+            }
+        }
+
+        /**
+         * Updates the window and graph titles when the geometric-factor mode
+         * (full flux vs geometric factor) changes.
+         */
+        private void updateGfMode() {
+            boolean gf = gfModeBox.getSelectionModel().getSelectedIndex() == 1;
+            stage.setTitle(gf ? "Geometric factor box" : "Full flux box");
+            graphPane.setText(gf ? "Geometric factor" : "Full flux");
+        }
+
+        /**
+         * Returns the title of the graph panel (the plotted quantity name).
+         *
+         * @return the graph panel title
+         */
+        private String graphTitle() {
+            return switch (kind) {
+                case BRILLIANCE -> "Spectral brilliance";
+                case GEOMETRIC_FACTOR ->
+                    gfModeBox.getSelectionModel().getSelectedIndex() == 1 ? "Geometric factor" : "Full flux";
+                default -> "Polarization parameters";
+            };
         }
 
         private String[] keys() {
@@ -523,41 +584,59 @@ public class ThomsonFX extends Application {
         }
 
         private BorderPane build() {
+            // Parameter panel, laid out like the original Swing dialog: the
+            // parameter combo box on the top row (with the Calculate/Save
+            // buttons and the angle fields to its right), and the min/max row
+            // below it.
             GridPane param = new GridPane();
-            param.setHgap(6);
-            param.setVgap(6);
-            param.setPadding(new Insets(6));
-            param.add(new Label("Parameter:"), 0, 0);
-            param.add(paramBox, 1, 0, 3, 1);
-            param.add(new Label("Min:"), 0, 1);
-            param.add(minField, 1, 1);
-            param.add(minUnit, 2, 1);
-            param.add(new Label("Max:"), 0, 2);
-            param.add(maxField, 1, 2);
-            param.add(maxUnit, 2, 2);
-            if (kind != CalcKind.GEOMETRIC_FACTOR) {
-                param.add(spreadCheck, 0, 3);
-                param.add(new Label("Angle, mrad:"), 0, 4);
-                param.add(angleField, 1, 4);
-                param.add(new Label("Energy, keV:"), 0, 5);
-                param.add(energyField, 1, 5);
-            } else {
-                param.add(new Label("Value:"), 0, 3);
-                param.add(gfModeBox, 1, 3);
-            }
+            param.setHgap(12);
+            param.setVgap(8);
+            param.setPadding(new Insets(8));
 
             HBox buttons = new HBox(8, calcButton, saveButton);
-            HBox.setHgrow(progress, Priority.ALWAYS);
-            HBox top = new HBox(8, param, buttons, progress);
-            top.setAlignment(Pos.CENTER_LEFT);
+            HBox minMax = new HBox(6, new Label("Min value"), minField, minUnit,
+                    new Label("Max value"), maxField, maxUnit);
+            if (kind == CalcKind.GEOMETRIC_FACTOR) {
+                minMax.getChildren().add(gfModeBox);
+            } else {
+                minMax.getChildren().add(spreadCheck);
+            }
 
-            BorderPane pane = new BorderPane();
-            pane.setTop(top);
-            pane.setCenter(viewer);
+            param.add(paramBox, 0, 0);
+            param.add(buttons, 1, 0);
+            param.add(minMax, 0, 1);
+            progress.setMaxWidth(Double.MAX_VALUE);
+            param.add(progress, 1, 1);
+
+            if (kind != CalcKind.GEOMETRIC_FACTOR) {
+                param.add(new HBox(6, new Label("Angle"), angleField, angleUnit), 2, 0);
+                param.add(new HBox(6, new Label("Energy"), energyField, energyUnit), 2, 1);
+            }
+
+            ColumnConstraints col0 = new ColumnConstraints();
+            col0.setHgrow(Priority.ALWAYS);
+            ColumnConstraints col1 = new ColumnConstraints();
+            col1.setPrefWidth(180);
+            param.getColumnConstraints().addAll(col0, col1, new ColumnConstraints());
+
+            TitledPane paramPane = new TitledPane("Plot parameter selection", param);
+            paramPane.setCollapsible(false);
+            paramPane.setAnimated(false);
+
+            graphPane = new TitledPane(graphTitle(), viewer);
+            graphPane.setCollapsible(false);
+            graphPane.setAnimated(false);
+
+            VBox content = new VBox(8, paramPane, graphPane);
+            content.setPadding(new Insets(8));
+            VBox.setVgrow(graphPane, Priority.ALWAYS);
 
             calcButton.setOnAction(e -> run());
             saveButton.setDisable(true);
             saveButton.setOnAction(e -> save());
+
+            BorderPane pane = new BorderPane();
+            pane.setCenter(content);
             return pane;
         }
 
