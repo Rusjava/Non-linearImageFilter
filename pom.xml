@@ -13,9 +13,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>26</maven.compiler.release>
         <maven.build.timestamp.format>yyyy-MM-dd</maven.build.timestamp.format>
-        <exec.mainClass>thomsonsource.ThomsonJFrame</exec.mainClass>
+        <exec.mainClass>thomsonsource.Launcher</exec.mainClass>
         <javafx.version>26.0.2</javafx.version>
         <ejml.version>0.43.1</ejml.version>
+        <jfreechart.version>1.5.6</jfreechart.version>
+        <jfreechart.fx.version>2.0.2</jfreechart.fx.version>
     </properties>
 
     <build>
@@ -39,7 +41,7 @@
                     <arguments>
                         <argument>-classpath</argument>
                         <classpath/>
-                        <argument>thomsonsource.ThomsonJFrame</argument>
+                        <argument>thomsonsource.Launcher</argument>
                     </arguments>
                 </configuration>
             </plugin>
@@ -52,7 +54,7 @@
                         <manifest>
                             <addClasspath>true</addClasspath>
                             <classpathPrefix>lib/</classpathPrefix>
-                            <mainClass>thomsonsource.ThomsonJFrame</mainClass>
+                            <mainClass>thomsonsource.Launcher</mainClass>
                         </manifest>
                         <manifestEntries>
                             <Implementation-Title>Thomson source simulations</Implementation-Title>
@@ -88,12 +90,12 @@
         <dependency>
             <groupId>org.jfree</groupId>
             <artifactId>jfreechart</artifactId>
-            <version>1.0.19</version>
+            <version>${jfreechart.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jfree</groupId>
-            <artifactId>jcommon</artifactId>
-            <version>1.0.23</version>
+            <artifactId>org.jfree.chart.fx</artifactId>
+            <version>${jfreechart.fx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -134,6 +136,21 @@
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-base</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-graphics</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-swing</artifactId>
             <version>${javafx.version}</version>
         </dependency>
         <dependency>

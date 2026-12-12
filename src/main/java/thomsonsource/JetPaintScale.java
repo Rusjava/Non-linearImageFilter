@@ -19,7 +19,7 @@ package thomsonsource;
 import java.awt.Color;
 import java.awt.Paint;
 import java.io.Serializable;
-import org.jfree.util.PublicCloneable;
+import org.jfree.chart.util.PublicCloneable;
 import org.jfree.chart.renderer.PaintScale;
 
 /**
