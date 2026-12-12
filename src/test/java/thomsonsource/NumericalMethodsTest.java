@@ -16,6 +16,9 @@
  */
 package thomsonsource;
 
+import ThomsonSourcePhysics.ElectronBunch;
+import ThomsonSourcePhysics.ThompsonSource;
+import ThomsonSourcePhysics.LaserPulse;
 import org.ejml.simple.SimpleMatrix;
 import org.junit.jupiter.api.Test;
 

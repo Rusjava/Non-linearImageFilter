@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package thomsonsource;
+package thomsonsourceGUI;
 
 import com.lpi.shadowfileconverter.FileInteraction;
 import java.io.File;

@@ -14,8 +14,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package thomsonsource;
+package thomsonsourceGUI;
 
+import ThomsonSourcePhysics.ElectronBunch;
+import ThomsonSourcePhysics.LaserPulse;
+import ThomsonSourcePhysics.ThompsonSource;
 import java.awt.Dimension;
 import java.io.File;
 import java.io.FileWriter;
