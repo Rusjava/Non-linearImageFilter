@@ -1105,12 +1105,11 @@ public class ThomsonFX extends Application {
         String title = rayFormat == RayFormat.SHADOW4_HDF5
                 ? "Choose an HDF5 file to save a ray set in"
                 : "Choose a binary file to save a ray set in";
+        // The native save dialog already asks to replace an existing file, so a
+        // second explicit overwrite prompt would appear twice.
         JavaFxFileInteraction fileInteraction = new JavaFxFileInteraction(primaryStage);
         File target = fileInteraction.chooseFile(true, title, bFile);
         if (target == null) {
-            return;
-        }
-        if (target.exists() && !fileInteraction.confirmOverwrite(target)) {
             return;
         }
         bFile = target;
