@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import com.lpi.shadowfileconverter.FileInteraction;
 import com.lpi.shadowfileconverter.ShadowFiles;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -44,14 +45,17 @@ import javafx.fxml.FXMLLoader;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Separator;
 import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
@@ -356,10 +360,10 @@ public class ThomsonFX extends Application {
     }
 
     private void refreshFluxCharts() {
-        fluxViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxdata, false, 0), fluxdata,
+        fluxViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxdata, true, sliderposition), fluxdata,
                 "theta_x, mrad", "theta_y, mrad"));
         fluxColorBar.setChart(ChartUtils.createColorBar(fluxdata, "mrad\u207B\u00B2\u00B7s\u207B\u00B9\u00B710\u2077"));
-        fluxCrossViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxcrossdata, true, sliderposition), fluxcrossdata,
+        fluxCrossViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxcrossdata, false, 0), fluxcrossdata,
                 "X-ray energy, eV", "theta_y, mrad"));
         fluxCrossColorBar.setChart(ChartUtils.createColorBar(fluxcrossdata, "mrad\u207B\u00B2\u00B7s\u207B\u00B9\u00B70.1%\u00B710\u2077"));
     }
@@ -394,7 +398,7 @@ public class ThomsonFX extends Application {
             }
         };
         crossSectionTask.setOnSucceeded(e -> {
-            fluxCrossViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxcrossdata, true, sliderposition), fluxcrossdata,
+            fluxCrossViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxcrossdata, false, 0), fluxcrossdata,
                     "X-ray energy, eV", "theta_y, mrad"));
             fluxCrossColorBar.setChart(ChartUtils.createColorBar(fluxcrossdata, "mrad\u207B\u00B2\u00B7s\u207B\u00B9\u00B70.1%\u00B710\u2077"));
             energyCrossViewer.setChart(ChartUtils.createLineChart(
@@ -643,7 +647,7 @@ public class ThomsonFX extends Application {
                     writer.write(System.lineSeparator());
                 }
             } catch (IOException ex) {
-                JOptionPane.showMessageDialog(null, "Error while writing to the file", "Error", JOptionPane.ERROR_MESSAGE);
+                showError("Error while writing to the file");
             }
         }
     }
@@ -819,6 +823,18 @@ public class ThomsonFX extends Application {
         if (rayWorking) {
             return;
         }
+        // Ask for the output file before showing the progress window, so the
+        // file picker appears first and generation only starts afterwards.
+        JavaFxFileInteraction fileInteraction = new JavaFxFileInteraction(primaryStage);
+        File target = fileInteraction.chooseFile(true, "Choose a binary file to save a ray set in", bFile);
+        if (target == null) {
+            return;
+        }
+        if (target.exists() && !fileInteraction.confirmOverwrite(target)) {
+            return;
+        }
+        bFile = target;
+
         try {
             tsourceRayClone = (ThompsonSource) tsource.clone();
         } catch (CloneNotSupportedException ex) {
@@ -831,6 +847,21 @@ public class ThomsonFX extends Application {
         final int threads = tsource.getThreadNumber();
         final int rayNumber = threads * (numberOfRays / threads);
         rayWorking = true;
+
+        // The output file has already been chosen, so give the writer a fixed
+        // interaction that does not open another file dialog.
+        final File chosenFile = bFile;
+        FileInteraction interaction = new FileInteraction() {
+            @Override
+            public File chooseFile(boolean save, String title, File initial) {
+                return chosenFile;
+            }
+
+            @Override
+            public boolean confirmOverwrite(File file) {
+                return true;
+            }
+        };
 
         Stage progress = new Stage();
         progress.setTitle("Ray generation");
@@ -852,7 +883,7 @@ public class ThomsonFX extends Application {
                     CountDownLatch lt = new CountDownLatch(threads);
                     AtomicInteger raycounter = new AtomicInteger();
                     try (ShadowFiles shadowFile = new ShadowFiles(true, true, ThompsonSource.NUMBER_OF_COLUMNS, rayNumber, bFile,
-                            new JavaFxFileInteraction(primaryStage))) {
+                            interaction)) {
                         bFile = shadowFile.getFile();
                         for (int th = 0; th < threads; th++) {
                             execs.execute(() -> {
@@ -961,7 +992,7 @@ public class ThomsonFX extends Application {
             if (k1 * k1 + k2 * k2 + k3 * k3 <= 1) {
                 lpulse.setPolarization(k1, k2, k3);
             } else {
-                JOptionPane.showMessageDialog(null, "The sum of squares of ksi1, ksi2 and ksi3 must not exceed unity!", "Error", JOptionPane.ERROR_MESSAGE);
+                showError("The sum of squares of ksi1, ksi2 and ksi3 must not exceed unity!");
             }
         });
     }
@@ -1077,7 +1108,7 @@ public class ThomsonFX extends Application {
         try (FileWriter writer = new FileWriter(file)) {
             prop.store(writer, "Thomson source parameters");
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(null, "Error while writing to the file", "Error", JOptionPane.ERROR_MESSAGE);
+            showError("Error while writing to the file");
         }
     }
 
@@ -1094,7 +1125,7 @@ public class ThomsonFX extends Application {
         try (java.io.FileReader reader = new java.io.FileReader(file)) {
             prop.load(reader);
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(null, "Error while reading the file", "Error", JOptionPane.ERROR_MESSAGE);
+            showError("Error while reading the file");
             return;
         }
         energyField.setText(prop.getProperty(paramNames[0], "50"));
@@ -1128,7 +1159,7 @@ public class ThomsonFX extends Application {
         try {
             textArea.setPage(ThomsonFX.class.getResource("/thomsonsourcehelp/thomsonsourcehelp.html"));
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(null, "The help file does not exist!", "Error", JOptionPane.ERROR_MESSAGE);
+            showError("The help file does not exist!");
             return;
         }
         textArea.addHyperlinkListener(e -> {
@@ -1149,13 +1180,58 @@ public class ThomsonFX extends Application {
 
     @FXML
     private void showAbout() {
-        String title = "Thomson source simulations";
-        String version = getClass().getPackage() == null ? "" : getClass().getPackage().getImplementationVersion();
-        if (version == null) {
-            version = "";
+        String version = getClass().getPackage() == null ? null : getClass().getPackage().getImplementationVersion();
+        if (version == null || version.isEmpty()) {
+            version = "1.3";
         }
-        JOptionPane.showMessageDialog(null, title + "\nVersion: " + version
-                + "\nAuthor: Ruslan Feshchenko", "About TSourceXG", JOptionPane.INFORMATION_MESSAGE);
+
+        Label appTitle = new Label("TSourceXG");
+        appTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        Label subtitle = new Label("Thomson source simulations");
+        Label versionLabel = new Label("Version " + version);
+        Label authorLabel = new Label("Author: Ruslan Feshchenko");
+        Label description = new Label("Calculates the intensity, brilliance and polarization of the "
+                + "Thomson laser-electron X-ray source and generates ray sets for use with the SHADOW code.");
+        description.setWrapText(true);
+        description.setMaxWidth(420);
+
+        Label licenseHeader = new Label("License");
+        licenseHeader.setStyle("-fx-font-weight: bold;");
+        Label licenseText = new Label("This program is free software: you can redistribute it and/or modify "
+                + "it under the terms of the GNU General Public License as published by the Free Software "
+                + "Foundation, either version 3 of the License, or (at your option) any later version.\n\n"
+                + "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; "
+                + "without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.");
+        licenseText.setWrapText(true);
+        licenseText.setMaxWidth(420);
+        Hyperlink licenseLink = new Hyperlink("View the GNU General Public License v3");
+        licenseLink.setOnAction(e -> getHostServices().showDocument("https://www.gnu.org/licenses/gpl-3.0.html"));
+
+        VBox content = new VBox(6, appTitle, subtitle, versionLabel, authorLabel,
+                new Separator(), description, new Separator(), licenseHeader, licenseText, licenseLink);
+        content.setPadding(new Insets(16));
+        content.setMaxWidth(460);
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(primaryStage);
+        dialog.setTitle("About TSourceXG");
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+    }
+
+    /**
+     * Shows a modal error dialog owned by the main window.
+     *
+     * @param message the error message
+     */
+    private void showError(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.initOwner(primaryStage);
+        alert.setTitle("Error");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
     public static void main(String[] args) {

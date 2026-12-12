@@ -155,13 +155,13 @@
                                         <HBox HBox.hgrow="ALWAYS">
                                             <ChartViewer fx:id="fluxViewer" minWidth="200" minHeight="200"
                                                          maxWidth="Infinity" maxHeight="Infinity" HBox.hgrow="ALWAYS"/>
-                                            <ChartViewer fx:id="fluxColorBar" minWidth="50" prefWidth="60" maxWidth="70"
+                                            <ChartViewer fx:id="fluxColorBar" minWidth="80" prefWidth="120" maxWidth="160"
                                                          maxHeight="Infinity"/>
                                         </HBox>
                                         <HBox HBox.hgrow="ALWAYS">
                                             <ChartViewer fx:id="fluxCrossViewer" minWidth="200" minHeight="200"
                                                          maxWidth="Infinity" maxHeight="Infinity" HBox.hgrow="ALWAYS"/>
-                                            <ChartViewer fx:id="fluxCrossColorBar" minWidth="50" prefWidth="60" maxWidth="70"
+                                            <ChartViewer fx:id="fluxCrossColorBar" minWidth="80" prefWidth="120" maxWidth="160"
                                                          maxHeight="Infinity"/>
                                         </HBox>
                                     </HBox>
@@ -180,7 +180,7 @@
                                         <HBox HBox.hgrow="ALWAYS">
                                             <ChartViewer fx:id="energyViewer" minWidth="200" minHeight="200"
                                                          maxWidth="Infinity" maxHeight="Infinity" HBox.hgrow="ALWAYS"/>
-                                            <ChartViewer fx:id="energyColorBar" minWidth="50" prefWidth="60" maxWidth="70"
+                                            <ChartViewer fx:id="energyColorBar" minWidth="80" prefWidth="120" maxWidth="160"
                                                          maxHeight="Infinity"/>
                                         </HBox>
                                         <ChartViewer fx:id="energyCrossViewer" minWidth="200" minHeight="200"
