@@ -26,6 +26,7 @@ import org.apache.commons.math3.exception.MaxCountExceededException;
 import org.apache.commons.math3.analysis.integration.*;
 import org.apache.commons.math3.complex.Complex;
 import org.apache.commons.math3.random.SobolSequenceGenerator;
+import org.apache.commons.math3.special.Erf;
 import org.ejml.simple.SimpleMatrix;
 
 /**
@@ -55,6 +56,12 @@ public class ThompsonSource implements Cloneable {
      * Multiple for the range
      */
     private static final double INT_RANGE = 3;
+
+    /**
+     * Square root of two, used for mapping uniform samples to a standard
+     * normal distribution.
+     */
+    private static final double SQRT2 = Math.sqrt(2);
     /**
      * The number of columns in Shadow files
      */
@@ -153,6 +160,16 @@ public class ThompsonSource implements Cloneable {
 
     private double[] ksi = null;
 
+    /**
+     * Deterministic (Sobol-mapped) Gaussian samples reused by the emittance
+     * Monte-Carlo methods. Reusing the same samples keeps the statistical
+     * noise correlated between successive evaluations, so a scan (e.g. of
+     * energy) produces a smooth curve rather than a jagged one. The Sobol
+     * sequence also gives a lower variance than pseudo-random samples.
+     */
+    private double[][] emittanceSamples;
+    private int emittanceSamplesPoints = -1;
+
     @Override
     public Object clone() throws CloneNotSupportedException {
         Object tm = super.clone();
@@ -231,6 +248,38 @@ public class ThompsonSource implements Cloneable {
     private BaseAbstractUnivariateIntegrator newIntegrator() {
         return new AdaptiveLegendreGaussIntegrator(15, getPrecision(),
                 BaseAbstractUnivariateIntegrator.DEFAULT_ABSOLUTE_ACCURACY);
+    }
+
+    /**
+     * Returns (lazily generating and caching) a set of standard-normal samples
+     * derived from a low-discrepancy Sobol sequence. The same samples are
+     * reused for every evaluation so that the Monte-Carlo noise is correlated
+     * between successive calls.
+     *
+     * @param np total number of emittance Monte-Carlo points
+     * @param threads number of threads
+     * @return a {@code [totalPoints][2]} array of standard-normal samples
+     */
+    private double[][] getEmittanceSamples(int np, int threads) {
+        final int itNumber = (int) Math.round((double) np / threads);
+        final int total = itNumber * threads;
+        if (emittanceSamples != null && emittanceSamplesPoints == total) {
+            return emittanceSamples;
+        }
+        double[][] samples = new double[total][2];
+        SobolSequenceGenerator sobol = new SobolSequenceGenerator(2);
+        for (int i = 0; i < total; i++) {
+            double[] u = sobol.nextVector();
+            // Map the [0,1) uniform pair to standard normals via the inverse
+            // error function; clamp away from 0 and 1 so erfInv stays finite.
+            double u0 = Math.min(Math.max(u[0], 1e-12), 1 - 1e-12);
+            double u1 = Math.min(Math.max(u[1], 1e-12), 1 - 1e-12);
+            samples[i][0] = SQRT2 * Erf.erfInv(2 * u0 - 1);
+            samples[i][1] = SQRT2 * Erf.erfInv(2 * u1 - 1);
+        }
+        emittanceSamples = samples;
+        emittanceSamplesPoints = total;
+        return samples;
     }
 
     /**
@@ -447,25 +496,31 @@ public class ThompsonSource implements Cloneable {
             // Atomic adder
             DoubleAdder sum = new DoubleAdder();
             double res;
-            final int itNumber = Math.round(getNpEmittance() / threadNumber);
+            // Deterministic, low-discrepancy Gaussian samples (reused across
+            // calls so the noise stays correlated from point to point).
+            final double[][] samples = getEmittanceSamples(getNpEmittance(), threadNumber);
+            final int itNumber = samples.length / threadNumber;
+            // The angular distribution is a Gaussian with variance spread^2 / 2,
+            // so its standard deviation is spread / sqrt(2).
+            final double sigmax = eb.getXSpread() / Math.sqrt(2);
+            final double sigmay = eb.getYSpread() / Math.sqrt(2);
+            final double vx0 = v0.get(0);
+            final double vy0 = v0.get(1);
 
             // Splitting the job into a number of threads
             for (int m = 0; m < threadNumber; m++) {
+                final int start = m * itNumber;
                 execs.execute(() -> {
-                    double x, y, tm, psum = 0;
+                    double tm, psum = 0;
                     SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
-                    // The angular distribution is a Gaussian with variance
-                    // spread^2 / 2, so its standard deviation is spread / sqrt(2).
-                    final double sigmax = eb.getXSpread() / Math.sqrt(2);
-                    final double sigmay = eb.getYSpread() / Math.sqrt(2);
                     //Calculating a partial sum
-                    for (int i = 0; i < itNumber; i++) {
+                    for (int i = start; i < start + itNumber; i++) {
                         if (Thread.currentThread().isInterrupted()) {
                             break;
                         }
                         // Importance sampling: draw from the Gaussian angular distribution
-                        x = v0.get(0) + sigmax * ThreadLocalRandom.current().nextGaussian();
-                        y = v0.get(1) + sigmay * ThreadLocalRandom.current().nextGaussian();
+                        double x = vx0 + sigmax * samples[i][0];
+                        double y = vy0 + sigmay * samples[i][1];
                         v.set(0, x);
                         v.set(1, y);
                         v.set(2, Math.sqrt(1 - x * x - y * y));
@@ -557,8 +612,17 @@ public class ThompsonSource implements Cloneable {
         //Creating a pool of threads for calculations
         ExecutorService execs = Executors.newFixedThreadPool(threadNumber);
         try {
-            //The number of threads used to calculate Stocks parameters
-            final int itNumber = Math.round(getNpEmittance() / threadNumber);
+            // Deterministic, low-discrepancy Gaussian samples (reused across
+            // calls and across Stokes parameters so the noise stays correlated,
+            // which keeps the ratios S/I smooth and accurate).
+            final double[][] samples = getEmittanceSamples(getNpEmittance(), threadNumber);
+            final int itNumber = samples.length / threadNumber;
+            // The angular distribution is a Gaussian with variance spread^2 / 2,
+            // so its standard deviation is spread / sqrt(2).
+            final double sigmax = eb.getXSpread() / Math.sqrt(2);
+            final double sigmay = eb.getYSpread() / Math.sqrt(2);
+            final double vx0 = v0.get(0);
+            final double vy0 = v0.get(1);
             //Calculating the polarization tensor elements
             for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
                 int[] ia = new int[]{i};
@@ -567,21 +631,18 @@ public class ThompsonSource implements Cloneable {
                 //Creating a latch for the threads
                 CountDownLatch lt = new CountDownLatch(threadNumber);
                 for (int m = 0; m < threadNumber; m++) {
+                    final int start = m * itNumber;
                     execs.execute(() -> {
-                        double x, y, tm, psum = 0;
+                        double tm, psum = 0;
                         SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
-                        // The angular distribution is a Gaussian with variance
-                        // spread^2 / 2, so its standard deviation is spread / sqrt(2).
-                        final double sigmax = eb.getXSpread() / Math.sqrt(2);
-                        final double sigmay = eb.getYSpread() / Math.sqrt(2);
                         //Calculating a partial sum
-                        for (int p = 0; p < itNumber; p++) {
+                        for (int p = start; p < start + itNumber; p++) {
                             if (Thread.currentThread().isInterrupted()) {
                                 break;
                             }
                             // Importance sampling: draw from the Gaussian angular distribution
-                            x = v0.get(0) + sigmax * ThreadLocalRandom.current().nextGaussian();
-                            y = v0.get(1) + sigmay * ThreadLocalRandom.current().nextGaussian();
+                            double x = vx0 + sigmax * samples[p][0];
+                            double y = vy0 + sigmay * samples[p][1];
                             v.set(0, x);
                             v.set(1, y);
                             v.set(2, Math.sqrt(1 - x * x - y * y));
