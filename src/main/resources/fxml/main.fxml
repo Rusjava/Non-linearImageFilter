@@ -51,7 +51,7 @@
                 </Menu>
                 <Menu text="Shadow">
                     <items>
-                        <MenuItem text="Source..." onAction="#generateRays"/>
+                        <MenuItem text="Source generation..." onAction="#generateRays"/>
                         <MenuItem text="Parameters..." onAction="#showRayParameters"/>
                     </items>
                 </Menu>
@@ -90,7 +90,7 @@
     <center>
         <VBox spacing="6">
             <HBox spacing="8" alignment="TOP_LEFT">
-                <TitledPane text="Electron bunch" animated="false">
+                <TitledPane text="Electron bunch" animated="true" expanded="false">
                     <content>
                         <GridPane hgap="4" vgap="2">
                             <columnConstraints>
@@ -116,7 +116,7 @@
                         </GridPane>
                     </content>
                 </TitledPane>
-                <TitledPane text="Laser pulse" animated="false">
+                <TitledPane text="Laser pulse" animated="true" expanded="false">
                     <content>
                         <GridPane hgap="4" vgap="2">
                             <columnConstraints>
@@ -138,7 +138,7 @@
                         </GridPane>
                     </content>
                 </TitledPane>
-                <TitledPane text="Relative position" animated="false">
+                <TitledPane text="Relative position" animated="true" expanded="false">
                     <content>
                         <GridPane hgap="4" vgap="2">
                             <columnConstraints>

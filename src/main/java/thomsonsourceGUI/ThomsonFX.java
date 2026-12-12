@@ -78,7 +78,7 @@ import org.jfree.chart.fx.ChartViewer;
  * JavaFX user interface for the Thomson-source application.
  *
  * @author Ruslan Feshchenko
- * @version 1.0
+ * @version 3.0
  */
 public class ThomsonFX extends Application {
 
@@ -179,6 +179,9 @@ public class ThomsonFX extends Application {
     private final List<Scene> openScenes = new ArrayList<>();
     private static final String DARK_THEME_CSS = "/fxml/dark-theme.css";
     private boolean darkTheme = false;
+
+    /** Application name, used in window titles. */
+    private static final String APP_NAME = "TSourceXG";
 
     private final String[] paramNames = new String[]{"Electron_energy_MeV", "Electron_bunch_charge_nQ",
         "Electron_bunch_relative_energy_spread_%", "Electron_bunch_length_ps",
@@ -484,8 +487,8 @@ public class ThomsonFX extends Application {
 
     private void openCalcBox(CalcKind kind) {
         Stage box = new Stage();
-        box.setTitle(kind == CalcKind.BRILLIANCE ? "Brilliance box"
-                : kind == CalcKind.GEOMETRIC_FACTOR ? "Full flux box" : "Polarization box");
+        box.setTitle(calcBoxTitle(kind == CalcKind.BRILLIANCE ? "Brilliance box"
+                : kind == CalcKind.GEOMETRIC_FACTOR ? "Full flux box" : "Polarization box"));
         box.setMinWidth(800);
         box.setMinHeight(500);
         CalcBox calc = new CalcBox(kind, box);
@@ -499,6 +502,16 @@ public class ThomsonFX extends Application {
             openScenes.remove(scene);
         });
         box.show();
+    }
+
+    /**
+     * Builds a calculation-box window title by appending the application name.
+     *
+     * @param name the box name (e.g. "Brilliance box")
+     * @return the full window title
+     */
+    private static String calcBoxTitle(String name) {
+        return name + ": " + APP_NAME;
     }
 
     /**
@@ -625,7 +638,7 @@ public class ThomsonFX extends Application {
          */
         private void updateGfMode() {
             boolean gf = gfModeBox.getSelectionModel().getSelectedIndex() == 1;
-            stage.setTitle(gf ? "Geometric factor box" : "Full flux box");
+            stage.setTitle(calcBoxTitle(gf ? "Geometric factor box" : "Full flux box"));
             graphPane.setText(gf ? "Geometric factor" : "Full flux");
         }
 
@@ -1382,10 +1395,7 @@ public class ThomsonFX extends Application {
 
     @FXML
     private void showAbout() {
-        String version = getClass().getPackage() == null ? null : getClass().getPackage().getImplementationVersion();
-        if (version == null || version.isEmpty()) {
-            version = "1.3";
-        }
+        String version = readVersion();
 
         Label appTitle = new Label("TSourceXG");
         appTitle.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
@@ -1423,6 +1433,34 @@ public class ThomsonFX extends Application {
             dialog.getDialogPane().getStylesheets().add(DARK_THEME_CSS);
         }
         dialog.showAndWait();
+    }
+
+    /**
+     * Returns the application version from the filtered {@code version.properties}
+     * resource (which Maven fills from the {@code project.version} in pom.xml),
+     * falling back to the manifest {@code Implementation-Version} when available.
+     *
+     * @return the version string, or "unknown" if it cannot be determined
+     */
+    private static String readVersion() {
+        try (java.io.InputStream in = ThomsonFX.class.getResourceAsStream("/version.properties")) {
+            if (in != null) {
+                Properties props = new Properties();
+                props.load(in);
+                String v = props.getProperty("version");
+                if (v != null && !v.isEmpty() && !v.startsWith("${")) {
+                    return v;
+                }
+            }
+        } catch (IOException ex) {
+            // Fall through to the next source.
+        }
+        String manifest = ThomsonFX.class.getPackage() == null ? null
+                : ThomsonFX.class.getPackage().getImplementationVersion();
+        if (manifest != null && !manifest.isEmpty()) {
+            return manifest;
+        }
+        return "unknown";
     }
 
     /**

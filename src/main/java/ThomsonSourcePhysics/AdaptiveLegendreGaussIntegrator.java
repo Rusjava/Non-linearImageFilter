@@ -33,6 +33,9 @@ import org.apache.commons.math3.util.FastMath;
  * only where the difference between the whole-interval and two-half estimates
  * is large, so quadrature points concentrate around sharp peaks (such as the
  * polarization resonance) and the integral converges far more quickly.</p>
+ *
+ * @author Ruslan Feshchenko
+ * @version 3.0
  */
 public class AdaptiveLegendreGaussIntegrator extends BaseAbstractUnivariateIntegrator {
 

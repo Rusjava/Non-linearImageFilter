@@ -33,7 +33,7 @@ import org.ejml.simple.SimpleMatrix;
  * The main class containing all physics of LEXG
  *
  * @author Ruslan Feshchenko
- * @version 2.9
+ * @version 3.0
  */
 public class ThompsonSource implements Cloneable {
 

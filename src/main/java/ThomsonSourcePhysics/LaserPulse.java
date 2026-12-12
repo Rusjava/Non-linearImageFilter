@@ -22,8 +22,8 @@ import org.ejml.simple.SimpleMatrix;
  * A class for laser pulse properties. All properties are in the SI system of
  * units
  *
- * @author Ruslan feshchenko
- * @version 2.1
+ * @author Ruslan Feshchenko
+ * @version 3.0
  */
 public class LaserPulse implements Cloneable {
 

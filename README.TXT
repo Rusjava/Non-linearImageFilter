@@ -3,9 +3,9 @@ with the Maven wrapper, so from the project directory run:
 
     mvnw package
 
-which produces target/ThomsonSource-1.3.jar. To run the application:
+which produces target/ThomsonSource-3.0.jar. To run the application:
 
-    java -jar target/ThomsonSource-1.3.jar
+    java -jar target/ThomsonSource-3.0.jar
 
 The build depends on the local artifacts com.lpi:ShadowFileConverter:4.1.0 and
 com.lpi:TextUtilities:1.1. Install them into the local Maven repository by

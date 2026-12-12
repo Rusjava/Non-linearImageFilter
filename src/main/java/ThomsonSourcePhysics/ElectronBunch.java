@@ -23,7 +23,7 @@ import org.ejml.simple.SimpleMatrix;
  * system of units
  *
  * @author Ruslan Feshchenko
- * @version 2.2
+ * @version 3.0
  */
 public class ElectronBunch implements Cloneable {
 
