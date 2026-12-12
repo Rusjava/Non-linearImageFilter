@@ -36,8 +36,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import com.lpi.shadowfileconverter.FileInteraction;
-import com.lpi.shadowfileconverter.ShadowFiles;
+import com.lpi.shadowfileconverter.RayFile;
+import com.lpi.shadowfileconverter.RayFiles;
+import com.lpi.shadowfileconverter.RayFormat;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -172,9 +173,13 @@ public class ThomsonFX extends Application {
     private double rayMaxEnergy = 35e3 * ElectronBunch.E;
     private File bFile = null;
     private boolean rayWorking = false;
+    private RayFormat rayFormat = RayFormat.SHADOW3_BINARY;
+    private Task<Void> rayTask;
     private Stage primaryStage;
     // Open calculation-box windows, closed together with the main window.
     private final List<CalcBox> calcBoxes = new ArrayList<>();
+    // Other secondary windows (the ray-generation box), also closed on exit.
+    private final List<Stage> extraWindows = new ArrayList<>();
     // Scenes that receive the light/dark theme (main window + calculation boxes).
     private final List<Scene> openScenes = new ArrayList<>();
     private static final String DARK_THEME_CSS = "/fxml/dark-theme.css";
@@ -205,6 +210,10 @@ public class ThomsonFX extends Application {
                 box.stage.close();
             }
             calcBoxes.clear();
+            for (Stage win : extraWindows) {
+                win.close();
+            }
+            extraWindows.clear();
         });
         try {
             FXMLLoader loader = new FXMLLoader(ThomsonFX.class.getResource("/fxml/main.fxml"));
@@ -1030,13 +1039,68 @@ public class ThomsonFX extends Application {
 
     @FXML
     private void generateRays() {
+        showRayGenerationBox();
+    }
+
+    /**
+     * Opens the ray-generation box, from which the user picks the output
+     * format (Shadow3/Shadow4) and starts the generation.
+     */
+    private void showRayGenerationBox() {
         if (rayWorking) {
             return;
         }
-        // Ask for the output file before showing the progress window, so the
-        // file picker appears first and generation only starts afterwards.
+        Stage box = new Stage();
+        box.setTitle(calcBoxTitle("Ray generation"));
+        box.setResizable(false);
+
+        ComboBox<String> formatBox = new ComboBox<>();
+        formatBox.getItems().addAll("Shadow3", "Shadow4");
+        formatBox.getSelectionModel().select(rayFormat == RayFormat.SHADOW4_HDF5 ? 1 : 0);
+
+        Button startStop = new Button("Start");
+        ProgressBar bar = new ProgressBar(0);
+        Label flux = new Label("Flux:");
+
+        HBox formatRow = new HBox(8, new Label("Format:"), formatBox);
+        HBox controls = new HBox(8, startStop, bar, flux);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(bar, Priority.ALWAYS);
+        VBox content = new VBox(8, formatRow, controls);
+        content.setPadding(new Insets(10));
+        Scene scene = new Scene(content);
+        applyTheme(scene);
+        box.setScene(scene);
+        extraWindows.add(box);
+        openScenes.add(scene);
+        box.setOnHidden(e -> {
+            extraWindows.remove(box);
+            openScenes.remove(scene);
+        });
+        box.show();
+
+        startStop.setOnAction(e -> toggleRayGeneration(formatBox, startStop, bar, flux));
+    }
+
+    /**
+     * Handles the Start/Stop button: Start chooses the output file and begins
+     * generation, Stop cancels the running generation.
+     */
+    private void toggleRayGeneration(ComboBox<String> formatBox, Button startStop, ProgressBar bar, Label flux) {
+        if ("Stop".equals(startStop.getText())) {
+            if (rayTask != null) {
+                rayTask.cancel(true);
+            }
+            return;
+        }
+        rayFormat = formatBox.getSelectionModel().getSelectedIndex() == 1
+                ? RayFormat.SHADOW4_HDF5 : RayFormat.SHADOW3_BINARY;
+        // Ask for the output file before starting the generation.
+        String title = rayFormat == RayFormat.SHADOW4_HDF5
+                ? "Choose an HDF5 file to save a ray set in"
+                : "Choose a binary file to save a ray set in";
         JavaFxFileInteraction fileInteraction = new JavaFxFileInteraction(primaryStage);
-        File target = fileInteraction.chooseFile(true, "Choose a binary file to save a ray set in", bFile);
+        File target = fileInteraction.chooseFile(true, title, bFile);
         if (target == null) {
             return;
         }
@@ -1044,11 +1108,19 @@ public class ThomsonFX extends Application {
             return;
         }
         bFile = target;
+        startStop.setText("Stop");
+        startRayGeneration(startStop, bar, flux);
+    }
 
+    /**
+     * Starts the ray-generation task on a background thread.
+     */
+    private void startRayGeneration(Button startStop, ProgressBar bar, Label flux) {
         try {
             tsourceRayClone = (ThompsonSource) tsource.clone();
         } catch (CloneNotSupportedException ex) {
             Logger.getLogger(ThomsonFX.class.getName()).log(Level.SEVERE, null, ex);
+            startStop.setText("Start");
             return;
         }
         applyParameters();
@@ -1056,47 +1128,18 @@ public class ThomsonFX extends Application {
         tsourceRayClone.setRayRanges(rayXAnglerange, rayYAnglerange, rayMinEnergy, rayMaxEnergy);
         final int threads = tsource.getThreadNumber();
         final int rayNumber = threads * (numberOfRays / threads);
+        final RayFormat format = rayFormat;
         rayWorking = true;
 
-        // The output file has already been chosen, so give the writer a fixed
-        // interaction that does not open another file dialog.
-        final File chosenFile = bFile;
-        FileInteraction interaction = new FileInteraction() {
-            @Override
-            public File chooseFile(boolean save, String title, File initial) {
-                return chosenFile;
-            }
-
-            @Override
-            public boolean confirmOverwrite(File file) {
-                return true;
-            }
-        };
-
-        Stage progress = new Stage();
-        progress.setTitle("Ray generation");
-        progress.setAlwaysOnTop(true);
-        progress.setResizable(false);
-        ProgressBar bar = new ProgressBar(0);
-        Button stop = new Button("Stop");
-        Label flux = new Label("Flux:");
-        VBox box = new VBox(8, bar, new HBox(8, stop, flux));
-        box.setPadding(new Insets(10));
-        Scene progressScene = new Scene(box);
-        applyTheme(progressScene);
-        progress.setScene(progressScene);
-        progress.show();
-
-        Task<Void> task = new Task<Void>() {
+        rayTask = new Task<Void>() {
             @Override
             protected Void call() throws Exception {
                 ExecutorService execs = Executors.newFixedThreadPool(threads);
                 try {
                     CountDownLatch lt = new CountDownLatch(threads);
                     AtomicInteger raycounter = new AtomicInteger();
-                    try (ShadowFiles shadowFile = new ShadowFiles(true, true, ThompsonSource.NUMBER_OF_COLUMNS, rayNumber, bFile,
-                            interaction)) {
-                        bFile = shadowFile.getFile();
+                    try (RayFile rayFile = RayFiles.openForWriting(format, ThompsonSource.NUMBER_OF_COLUMNS, rayNumber, bFile)) {
+                        bFile = rayFile.getFile();
                         for (int th = 0; th < threads; th++) {
                             execs.execute(() -> {
                                 for (int i = 0; i < rayNumber / threads; i++) {
@@ -1110,7 +1153,7 @@ public class ThomsonFX extends Application {
                                         ray[2] *= 1e2;
                                         ray[10] *= 1e-2 / LaserPulse.HC;
                                         ray[11] = raycounter.getAndIncrement();
-                                        shadowFile.write(ray);
+                                        rayFile.write(ray);
                                         updateProgress(raycounter.get(), rayNumber);
                                     } catch (IOException | InterruptedException ex) {
                                         break;
@@ -1120,7 +1163,7 @@ public class ThomsonFX extends Application {
                             });
                         }
                         lt.await();
-                        shadowFile.commit();
+                        rayFile.commit();
                     }
                 } finally {
                     execs.shutdownNow();
@@ -1128,24 +1171,26 @@ public class ThomsonFX extends Application {
                 return null;
             }
         };
-        bar.progressProperty().bind(task.progressProperty());
-        stop.setOnAction(e -> task.cancel(true));
-        task.setOnSucceeded(e -> {
+        bar.progressProperty().bind(rayTask.progressProperty());
+        rayTask.setOnSucceeded(e -> {
             flux.setText("Flux: " + new DecimalFormat("##.######")
                     .format(tsourceRayClone.getPartialFlux() / tsourceRayClone.getMonteCarloCounter() * 1e-10)
                     + " 10\u00B9\u2070 s\u207B\u00B9");
-            progress.close();
+            startStop.setText("Start");
             rayWorking = false;
+            rayTask = null;
         });
-        task.setOnCancelled(e -> {
-            progress.close();
+        rayTask.setOnCancelled(e -> {
+            startStop.setText("Start");
             rayWorking = false;
+            rayTask = null;
         });
-        task.setOnFailed(e -> {
-            progress.close();
+        rayTask.setOnFailed(e -> {
+            startStop.setText("Start");
             rayWorking = false;
+            rayTask = null;
         });
-        new Thread(task).start();
+        new Thread(rayTask).start();
     }
 
     @FXML

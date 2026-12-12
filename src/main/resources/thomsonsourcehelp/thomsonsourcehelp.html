@@ -123,9 +123,13 @@ version: 3.0
 
         <h2><a name="shadow">Shadow menu</a></h2>
         <p>The <em>Shadow</em> menu generates a set of rays for use as an X-ray source in the SHADOW
-        ray-tracing software. The number of rays and the angular and energy ranges are set in the
-        <strong>Shadow &gt; Parameters...</strong> dialog. The generated ray set is saved in the
-        binary SHADOW format.</p>
+        ray-tracing software. <strong>Shadow &gt; Source generation...</strong> opens a box where the
+        output format is chosen: the binary <strong>Shadow3</strong> format or the HDF5
+        <strong>Shadow4</strong> format. Pressing <strong>Start</strong> asks for the destination file
+        and begins the generation; the button becomes <strong>Stop</strong>, which cancels it. When the
+        generation finishes, the button returns to <strong>Start</strong> and the flux is reported.</p>
+        <p>The number of rays and the angular and energy ranges are set in the
+        <strong>Shadow &gt; Parameters...</strong> dialog.</p>
 
         <h2><a name="options">Options menu</a></h2>
         <p>The <em>Options</em> menu provides access to additional graphical and numerical

@@ -127,8 +127,8 @@
             <groupId>com.lpi</groupId>
             <artifactId>ShadowFileConverter</artifactId>
             <version>4.1.0</version>
-            <!-- ThomsonSource only uses ShadowFiles (binary/text I/O), so the
-                 GraalPy and HDF5 dependencies of the converter are not needed. -->
+            <!-- ThomsonSource uses the binary/text I/O and the SHADOW4 HDF5
+                 writer, but not the GraalPy scripting support. -->
             <exclusions>
                 <exclusion>
                     <groupId>org.graalvm.polyglot</groupId>
@@ -137,10 +137,6 @@
                 <exclusion>
                     <groupId>org.graalvm.python</groupId>
                     <artifactId>python-community</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>org.bytedeco</groupId>
-                    <artifactId>hdf5-platform</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
