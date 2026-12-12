@@ -19,11 +19,13 @@ package thomsonsource;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.*;
 import org.apache.commons.math3.analysis.UnivariateFunction;
-import org.apache.commons.math3.exception.TooManyEvaluationsException;
+import org.apache.commons.math3.exception.MaxCountExceededException;
 import org.apache.commons.math3.analysis.integration.*;
 import org.apache.commons.math3.complex.Complex;
+import org.apache.commons.math3.random.SobolSequenceGenerator;
 import org.ejml.simple.SimpleMatrix;
 
 /**
@@ -64,12 +66,6 @@ public class ThompsonSource implements Cloneable {
     public static final int NUMBER_OF_POL_PARAM = 4;
 
     /**
-     * A numerical shift to improve convergence of polarization angular
-     * integrals
-     */
-    public static final double SHIFT = 1e10;
-
-    /**
      * Angle range for rays exported for Shadow in the X-direction
      */
     private double rayXAnglerange = 0.0005;
@@ -105,17 +101,6 @@ public class ThompsonSource implements Cloneable {
      */
     public static final int MAXIMAL_NUMBER_OF_EVALUATIONS = 1000000;
 
-    /**
-     * Maximal number of evaluations in the line-of-sight integral of the
-     * spectral brilliance calculations
-     */
-    public static final int MAXIMAL_NUMBER_OF_BRILLIANCE_EVALUATIONS = 30000;
-
-    /**
-     * A shift factor to improve numerical integral convergence in polarization
-     * calculations
-     */
-    private double shiftfactor = 1;
     /**
      * Precision in calculations of the brilliance
      */
@@ -238,6 +223,17 @@ public class ThompsonSource implements Cloneable {
     }
 
     /**
+     * Creates an adaptive Gauss-Legendre integrator using the configured
+     * precision.
+     *
+     * @return a new integrator
+     */
+    private BaseAbstractUnivariateIntegrator newIntegrator() {
+        return new IterativeLegendreGaussIntegrator(5, getPrecision(),
+                IterativeLegendreGaussIntegrator.DEFAULT_ABSOLUTE_ACCURACY);
+    }
+
+    /**
      * A method calculating the geometric factor
      *
      */
@@ -254,20 +250,28 @@ public class ThompsonSource implements Cloneable {
             wdy = mult * (eb.getyWidth(0.0) * lp.getWidth(0.0) / Math.sqrt(eb.getyWidth2(0.0) + lp.getWidth2(0.0)));
             len = mult * eb.getLength() * lp.getLength() / Math.sqrt(eb.getLength() * eb.getLength() + lp.getLength() * lp.getLength());
             final int itNumber = Math.round(getNpGeometricFactor() / threadNumber);
+            final int totalPoints = itNumber * threadNumber;
             /*
-             Splitting the job into a number of threads
+             Generate a low-discrepancy Sobol sequence once and split the
+             points between threads for the parallel volume integration.
              */
+            final double[][] points = new double[totalPoints][3];
+            SobolSequenceGenerator sobol = new SobolSequenceGenerator(3);
+            for (int i = 0; i < totalPoints; i++) {
+                points[i] = sobol.nextVector();
+            }
             for (int m = 0; m < threadNumber; m++) {
+                final int start = m * itNumber;
                 execs.execute(() -> {
                     double psum = 0;
                     SimpleMatrix iter = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
-                    for (int i = 0; i < itNumber; i++) {
+                    for (int i = start; i < start + itNumber; i++) {
                         if (Thread.currentThread().isInterrupted()) {
                             break;
                         }
-                        iter.set(0, eb.getShift().get(0) / 2 + wdx * (2 * Math.random() - 1.0));
-                        iter.set(1, eb.getShift().get(1) / 2 + wdy * (2 * Math.random() - 1.0));
-                        iter.set(2, eb.getShift().get(2) / 2 + len * (2 * Math.random() - 1.0));
+                        iter.set(0, eb.getShift().get(0) / 2 + wdx * (2 * points[i][0] - 1.0));
+                        iter.set(1, eb.getShift().get(1) / 2 + wdy * (2 * points[i][1] - 1.0));
+                        iter.set(2, eb.getShift().get(2) / 2 + len * (2 * points[i][2] - 1.0));
                         psum += volumeFlux(iter);
                     }
                     sum.add(psum);
@@ -339,7 +343,7 @@ public class ThompsonSource implements Cloneable {
                 * Math.pow(eb.getGamma(), 5) / Math.pow((1 + gamma2 * th2 + 4 * ac * eb.getGamma()), 2) / (1 + 2 * gamma * ac)
                 * (1 + Math.pow((1 - gamma2 * th2) / (1 + gamma2 * th2), 2)) * Math.exp(-Math.pow((gamma - eb.getGamma()) / eb.getDelgamma() / eb.getGamma(), 2));
 
-        return Double.isNaN(res) ? 0 : res;
+        return Double.isFinite(res) ? res : 0;
     }
 
     /**
@@ -395,7 +399,7 @@ public class ThompsonSource implements Cloneable {
         // If the intensity is NaN, zero or less than zero then set all Stocks intensities to zero
         // If a Stocks intensity is NaN then set it to zero
         for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
-            if (Double.isNaN(res[i]) || Double.isNaN(res[0]) || res[0] <= 0) {
+            if (!Double.isFinite(res[i]) || !Double.isFinite(res[0]) || res[0] <= 0) {
                 res[i] = 0;
             }
         }
@@ -413,18 +417,16 @@ public class ThompsonSource implements Cloneable {
      * @return
      */
     public double directionFrequencyFluxSpreadIntegral(SimpleMatrix n, SimpleMatrix v0, double e) {
-        BaseAbstractUnivariateIntegrator integrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+        BaseAbstractUnivariateIntegrator integrator = newIntegrator();
         double res;
         UnivariateFunction func
                 = new UnivariateFrequencyFluxSpreadOuter(e, v0, n);
         try {
-            res = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getXSpread(), INT_RANGE * eb.getXSpread())
-                    - getShiftfactor() * SHIFT * 4 * INT_RANGE * INT_RANGE * eb.getXSpread() * eb.getYSpread();
-        } catch (TooManyEvaluationsException ex) {
+            res = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getXSpread(), INT_RANGE * eb.getXSpread());
+        } catch (MaxCountExceededException ex) {
             return 0;
         }
-        return Double.isNaN(res) ? 0 : res;
+        return Double.isFinite(res) ? res : 0;
     }
 
     /**
@@ -450,21 +452,25 @@ public class ThompsonSource implements Cloneable {
             // Splitting the job into a number of threads
             for (int m = 0; m < threadNumber; m++) {
                 execs.execute(() -> {
-                    double rx, ry, tm, psum = 0;
-                    SimpleMatrix dv, v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
+                    double x, y, tm, psum = 0;
+                    SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
+                    // The angular distribution is a Gaussian with variance
+                    // spread^2 / 2, so its standard deviation is spread / sqrt(2).
+                    final double sigmax = eb.getXSpread() / Math.sqrt(2);
+                    final double sigmay = eb.getYSpread() / Math.sqrt(2);
                     //Calculating a partial sum
                     for (int i = 0; i < itNumber; i++) {
                         if (Thread.currentThread().isInterrupted()) {
                             break;
                         }
-                        rx = (2 * Math.random() - 1) * INT_RANGE * eb.getXSpread();
-                        ry = (2 * Math.random() - 1) * INT_RANGE * eb.getYSpread();
-                        v.set(0, rx);
-                        v.set(1, ry);
-                        v.set(2, Math.sqrt(1 - rx * rx - ry * ry));
-                        dv = v.minus(v0);
-                        tm = directionFrequencyFluxNoSpread(n, v, e) * eb.angleDistribution(dv.get(0), dv.get(1));
-                        psum += Double.isNaN(tm) ? 0 : tm;
+                        // Importance sampling: draw from the Gaussian angular distribution
+                        x = v0.get(0) + sigmax * ThreadLocalRandom.current().nextGaussian();
+                        y = v0.get(1) + sigmay * ThreadLocalRandom.current().nextGaussian();
+                        v.set(0, x);
+                        v.set(1, y);
+                        v.set(2, Math.sqrt(1 - x * x - y * y));
+                        tm = directionFrequencyFluxNoSpread(n, v, e);
+                        psum += Double.isFinite(tm) ? tm : 0;
                     }
                     sum.add(psum);
                     lt.countDown();
@@ -476,9 +482,9 @@ public class ThompsonSource implements Cloneable {
                 Thread.currentThread().interrupt();
                 return 0;
             }
-            // Outputting the final result
-            res = 4 * INT_RANGE * INT_RANGE * eb.getXSpread() * eb.getYSpread() * sum.sum() / itNumber / threadNumber;
-            return Double.isNaN(res) ? 0 : res;
+            // Outputting the final result (importance sampling needs no box-area factor)
+            res = sum.sum() / itNumber / threadNumber;
+            return Double.isFinite(res) ? res : 0;
         } finally {
             execs.shutdownNow();
         }
@@ -510,11 +516,9 @@ public class ThompsonSource implements Cloneable {
                     UnivariateFunction func = new UnivariateFrequencyPolarizationSpreadOuter(e, v0, n, ia[0]);
                     try {
                         //Creating a separate inegrator for each thread
-                        res[ia[0]] = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT).
-                                integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getXSpread(), INT_RANGE * eb.getXSpread())
-                                - getShiftfactor() * SHIFT * 4 * INT_RANGE * INT_RANGE * eb.getXSpread() * eb.getYSpread();
-                    } catch (TooManyEvaluationsException ex) {
+                        res[ia[0]] = newIntegrator().
+                                integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getXSpread(), INT_RANGE * eb.getXSpread());
+                    } catch (MaxCountExceededException ex) {
                         res[ia[0]] = 0;
                     }
                     lt.countDown();
@@ -526,7 +530,7 @@ public class ThompsonSource implements Cloneable {
             // If the intensity is NaN, zero or less than zero then all Stocks intensities to zero
             // If a Stocks intensity is NaN then set it to zero
             for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
-                if (Double.isNaN(res[i]) || Double.isNaN(res[0]) || res[0] <= 0) {
+                if (!Double.isFinite(res[i]) || !Double.isFinite(res[0]) || res[0] <= 0) {
                     res[i] = 0;
                 }
             }
@@ -564,21 +568,25 @@ public class ThompsonSource implements Cloneable {
                 CountDownLatch lt = new CountDownLatch(threadNumber);
                 for (int m = 0; m < threadNumber; m++) {
                     execs.execute(() -> {
-                        double rx, ry, rth, tm, psum = 0;
-                        SimpleMatrix dv, v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
+                        double x, y, tm, psum = 0;
+                        SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
+                        // The angular distribution is a Gaussian with variance
+                        // spread^2 / 2, so its standard deviation is spread / sqrt(2).
+                        final double sigmax = eb.getXSpread() / Math.sqrt(2);
+                        final double sigmay = eb.getYSpread() / Math.sqrt(2);
                         //Calculating a partial sum
                         for (int p = 0; p < itNumber; p++) {
                             if (Thread.currentThread().isInterrupted()) {
                                 break;
                             }
-                            rx = (2 * Math.random() - 1) * INT_RANGE * eb.getXSpread();
-                            ry = (2 * Math.random() - 1) * INT_RANGE * eb.getYSpread();
-                            v.set(0, rx);
-                            v.set(1, ry);
-                            v.set(2, Math.sqrt(1 - rx * rx - ry * ry));
-                            dv = v.minus(v0);
-                            tm = directionFrequencyPolarizationNoSpread(n, v, e)[ia[0]] * eb.angleDistribution(dv.get(0), dv.get(1));
-                            psum += Double.isNaN(tm) ? 0 : tm;
+                            // Importance sampling: draw from the Gaussian angular distribution
+                            x = v0.get(0) + sigmax * ThreadLocalRandom.current().nextGaussian();
+                            y = v0.get(1) + sigmay * ThreadLocalRandom.current().nextGaussian();
+                            v.set(0, x);
+                            v.set(1, y);
+                            v.set(2, Math.sqrt(1 - x * x - y * y));
+                            tm = directionFrequencyPolarizationNoSpread(n, v, e)[ia[0]];
+                            psum += Double.isFinite(tm) ? tm : 0;
                         }
                         //Adding to the full sum
                         sum.add(psum);
@@ -589,13 +597,13 @@ public class ThompsonSource implements Cloneable {
                 //Waiting for an interruption and shuting down threads if interrupted
                 lt.await();
                 //Outputting the result for the i-th2 Stocks intensity
-                res[i] = 4 * INT_RANGE * INT_RANGE * eb.getXSpread() * eb.getYSpread() * sum.sum() / itNumber / threadNumber;
+                res[i] = sum.sum() / itNumber / threadNumber;
             }
 
             // If the intensity is NaN, zero or less than zero then all Stocks intensities to zero
             // If a Stocks intensity is NaN then set it to zero
             for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
-                if (Double.isNaN(res[i]) || Double.isNaN(res[0]) || res[0] <= 0) {
+                if (!Double.isFinite(res[i]) || !Double.isFinite(res[0]) || res[0] <= 0) {
                     res[i] = 0;
                 }
             }
@@ -606,25 +614,7 @@ public class ThompsonSource implements Cloneable {
     }
 
     /**
-     * Getting a numerical factor to improve integral convergence
-     *
-     * @return the factor
-     */
-    public double getShiftfactor() {
-        return shiftfactor;
-    }
-
-    /**
-     * Setting a numerical factor to improve integral convergence
-     *
-     * @param shift the factor to set
-     */
-    public void setShiftfactor(double shift) {
-        this.shiftfactor = shift;
-    }
-
-    /**
-     * An auxiliary class for Romberg integrator for flux calculations
+     * An auxiliary class for Gauss-Legendre integrator for flux calculations
      */
     private class UnivariateFrequencyFluxSpreadOuter implements UnivariateFunction {
 
@@ -636,8 +626,7 @@ public class ThompsonSource implements Cloneable {
             this.e = e;
             this.v0 = v0;
             this.n = n;
-            this.inergrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                    RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+            this.inergrator = newIntegrator();
         }
 
         @Override
@@ -652,16 +641,16 @@ public class ThompsonSource implements Cloneable {
             try {
                 tmp = inergrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getYSpread(), INT_RANGE * eb.getYSpread())
                         * eb.angleXDistribution(x - v0.get(0));
-            } catch (TooManyEvaluationsException ex) {
+            } catch (MaxCountExceededException ex) {
                 return 0;
             }
             //If the integral is NaN then set it as zero
-            return Double.isNaN(tmp) ? 0 : tmp;
+            return Double.isFinite(tmp) ? tmp : 0;
         }
     }
 
     /**
-     * An auxiliary class for Romberg integrator for polarization calculations
+     * An auxiliary class for Gauss-Legendre integrator for polarization calculations
      */
     private class UnivariateFrequencyPolarizationSpreadOuter implements UnivariateFunction {
 
@@ -675,8 +664,7 @@ public class ThompsonSource implements Cloneable {
             this.v0 = v0;
             this.n = n;
             this.index = index;
-            this.inergrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                    RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+            this.inergrator = newIntegrator();
         }
 
         @Override
@@ -691,21 +679,22 @@ public class ThompsonSource implements Cloneable {
             try {
                 tmp = inergrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func, -INT_RANGE * eb.getYSpread(), INT_RANGE * eb.getYSpread())
                         * eb.angleXDistribution(x - v0.get(0));
-            } catch (TooManyEvaluationsException ex) {
+            } catch (MaxCountExceededException ex) {
                 return 0;
             }
             //If the integral is NaN then set it as zero
-            return Double.isNaN(tmp) ? 0 : tmp;
+            return Double.isFinite(tmp) ? tmp : 0;
         }
     }
 
     /**
-     * An auxiliary class for Romberg integrator for flux calculations
+     * An auxiliary class for Gauss-Legendre integrator for flux calculations
      */
     private class UnivariateFrequencyFluxSpreadInner implements UnivariateFunction {
 
         private final double x, e;
         private final SimpleMatrix n, v0;
+        private final SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
 
         public UnivariateFrequencyFluxSpreadInner(double x, double e, SimpleMatrix v0, SimpleMatrix n) {
             this.x = x;
@@ -721,22 +710,23 @@ public class ThompsonSource implements Cloneable {
                 return 0;
             }
             double u;
-            SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{x, y, Math.sqrt(1 - x * x - y * y)});
-            SimpleMatrix dv = v.minus(v0);
-            u = directionFrequencyFluxNoSpread(n, v, e) * eb.angleYDistribution(dv.get(1))
-                    + getShiftfactor() * SHIFT;
-            return Double.isNaN(u) ? 0 : u;
+            v.set(0, x);
+            v.set(1, y);
+            v.set(2, Math.sqrt(1 - x * x - y * y));
+            u = directionFrequencyFluxNoSpread(n, v, e) * eb.angleYDistribution(y - v0.get(1));
+            return Double.isFinite(u) ? u : 0;
         }
     }
 
     /**
-     * An auxiliary class for Romberg integrator for polarization calculations
+     * An auxiliary class for Gauss-Legendre integrator for polarization calculations
      */
     private class UnivariateFrequencyPolarizationSpreadInner implements UnivariateFunction {
 
         private final double x, e;
         private final int index;
         private final SimpleMatrix n, v0;
+        private final SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{0.0, 0.0, 0.0});
 
         public UnivariateFrequencyPolarizationSpreadInner(double x, double e, SimpleMatrix v0, SimpleMatrix n, int index) {
             this.x = x;
@@ -753,12 +743,12 @@ public class ThompsonSource implements Cloneable {
                 return 0;
             }
             double u;
-            SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{x, y, Math.sqrt(1 - x * x - y * y)});
-            SimpleMatrix dv = v.minus(v0);
+            v.set(0, x);
+            v.set(1, y);
+            v.set(2, Math.sqrt(1 - x * x - y * y));
             // Normalization to the peak value
-            u = directionFrequencyPolarizationNoSpread(n, v, e)[index] * eb.angleYDistribution(dv.get(1))
-                    + getShiftfactor() * SHIFT;
-            return Double.isNaN(u) ? 0 : u;
+            u = directionFrequencyPolarizationNoSpread(n, v, e)[index] * eb.angleYDistribution(y - v0.get(1));
+            return Double.isFinite(u) ? u : 0;
         }
     }
 
@@ -889,7 +879,7 @@ public class ThompsonSource implements Cloneable {
         u = 2.0 / Math.pow(Math.PI, 1.5) * Math.sqrt((lp.getWidth2(0.0)
                 + eb.getxWidth2(0.0)) * (lp.getWidth2(0.0)
                 + eb.getyWidth2(0.0))) / len / lp.getWidth2(z1) / eb.getxWidth(z - z0) / eb.getyWidth(z - z0) * Math.exp(-K);
-        return Double.isNaN(u) ? 0 : u;
+        return Double.isFinite(u) ? u : 0;
     }
 
     /**
@@ -972,20 +962,19 @@ public class ThompsonSource implements Cloneable {
      */
     public double directionFrequencyBrillianceNoSpread(SimpleMatrix r0, SimpleMatrix n, SimpleMatrix v, double e) {
         double u;
-        RombergIntegrator integrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+        BaseAbstractUnivariateIntegrator integrator = newIntegrator();
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
                 / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
-            u = integrator.integrate(MAXIMAL_NUMBER_OF_BRILLIANCE_EVALUATIONS, func,
+            u = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
                     r0.normF() - semiwidth,
                     r0.normF() + semiwidth);
 
-            return Double.isNaN(u) ? 0 : u * directionFrequencyFluxNoSpread(n, v, e);
-        } catch (TooManyEvaluationsException ex) {
+            return Double.isFinite(u) ? u * directionFrequencyFluxNoSpread(n, v, e) : 0;
+        } catch (MaxCountExceededException ex) {
             return 0;
         }
     }
@@ -1004,19 +993,18 @@ public class ThompsonSource implements Cloneable {
     public double[] directionFrequencyBrilliancePolarizationNoSpread(SimpleMatrix r0, SimpleMatrix n, SimpleMatrix v, double e) {
         double mlt;
         double[] array = new double[NUMBER_OF_POL_PARAM];
-        RombergIntegrator integrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+        BaseAbstractUnivariateIntegrator integrator = newIntegrator();
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
                 / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
-            mlt = integrator.integrate(MAXIMAL_NUMBER_OF_BRILLIANCE_EVALUATIONS, func,
+            mlt = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
                     r0.normF() - semiwidth,
                     r0.normF() + semiwidth);
-            mlt = Double.isNaN(mlt) ? 0 : mlt;
-        } catch (TooManyEvaluationsException ex) {
+            mlt = Double.isFinite(mlt) ? mlt : 0;
+        } catch (MaxCountExceededException ex) {
             mlt = 0;
         }
         for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
@@ -1037,8 +1025,7 @@ public class ThompsonSource implements Cloneable {
      */
     public double directionFrequencyBrillianceSpread(SimpleMatrix r0, SimpleMatrix n, SimpleMatrix v, double e) {
         double u;
-        RombergIntegrator integrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+        BaseAbstractUnivariateIntegrator integrator = newIntegrator();
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
@@ -1049,8 +1036,8 @@ public class ThompsonSource implements Cloneable {
                     r0.normF() - semiwidth,
                     r0.normF() + semiwidth);
 
-            return Double.isNaN(u) ? 0 : u * (isIsMonteCarlo() ? directionFrequencyFluxSpreadMonteCarlo(n, v, e) : directionFrequencyFluxSpreadIntegral(n, v, e));
-        } catch (TooManyEvaluationsException ex) {
+            return Double.isFinite(u) ? u * (isIsMonteCarlo() ? directionFrequencyFluxSpreadMonteCarlo(n, v, e) : directionFrequencyFluxSpreadIntegral(n, v, e)) : 0;
+        } catch (MaxCountExceededException ex) {
             return 0;
         }
     }
@@ -1069,19 +1056,18 @@ public class ThompsonSource implements Cloneable {
     public double[] directionFrequencyBrilliancePolarizationSpread(SimpleMatrix r0, SimpleMatrix n, SimpleMatrix v, double e) throws InterruptedException {
         double mlt;
         double[] array = new double[NUMBER_OF_POL_PARAM];
-        RombergIntegrator integrator = new RombergIntegrator(getPrecision(), RombergIntegrator.DEFAULT_ABSOLUTE_ACCURACY,
-                RombergIntegrator.DEFAULT_MIN_ITERATIONS_COUNT, RombergIntegrator.ROMBERG_MAX_ITERATIONS_COUNT);
+        BaseAbstractUnivariateIntegrator integrator = newIntegrator();
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
                 / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
-            mlt = integrator.integrate(MAXIMAL_NUMBER_OF_BRILLIANCE_EVALUATIONS, func,
+            mlt = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
                     r0.normF() - semiwidth,
                     r0.normF() + semiwidth);
-            mlt = Double.isNaN(mlt) ? 0 : mlt;
-        } catch (TooManyEvaluationsException ex) {
+            mlt = Double.isFinite(mlt) ? mlt : 0;
+        } catch (MaxCountExceededException ex) {
             mlt = 0;
         }
         for (int i = 0; i < NUMBER_OF_POL_PARAM; i++) {
@@ -1169,14 +1155,14 @@ public class ThompsonSource implements Cloneable {
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException();
             }
-            ray[0] = MULT * (2 * Math.random() - 1.0) * Math.max(eb.getxWidth(0.0), lp.getWidth(0.0));
-            ray[2] = MULT * (2 * Math.random() - 1.0) * Math.max(eb.getyWidth(0.0), lp.getWidth(0.0));
-            ray[1] = MULT * (2 * Math.random() - 1.0) * Math.max(eb.getLength(), lp.getLength());
+            ray[0] = MULT * (2 * ThreadLocalRandom.current().nextDouble() - 1.0) * Math.max(eb.getxWidth(0.0), lp.getWidth(0.0));
+            ray[2] = MULT * (2 * ThreadLocalRandom.current().nextDouble() - 1.0) * Math.max(eb.getyWidth(0.0), lp.getWidth(0.0));
+            ray[1] = MULT * (2 * ThreadLocalRandom.current().nextDouble() - 1.0) * Math.max(eb.getLength(), lp.getLength());
             r.set(0, ray[0]);
             r.set(1, ray[2]);
             r.set(2, ray[1]);
-            ray[3] = rayXAnglerange * (2 * Math.random() - 1.0);
-            ray[5] = rayYAnglerange * (2 * Math.random() - 1.0);
+            ray[3] = rayXAnglerange * (2 * ThreadLocalRandom.current().nextDouble() - 1.0);
+            ray[5] = rayYAnglerange * (2 * ThreadLocalRandom.current().nextDouble() - 1.0);
             n.set(0, ray[3]);
             n.set(1, ray[5]);
             n.set(2, 1.0);
@@ -1184,10 +1170,10 @@ public class ThompsonSource implements Cloneable {
             ray[3] = n.get(0);
             ray[5] = n.get(1);
             ray[4] = n.get(2);
-            ray[10] = Math.random() * (maxEnergy - minEnergy) + minEnergy;
+            ray[10] = ThreadLocalRandom.current().nextDouble() * (maxEnergy - minEnergy) + minEnergy;
             if (iseSpread()) {
-                double thetax = MULT * eb.getXSpread() * (2 * Math.random() - 1);
-                double thetay = MULT * eb.getYSpread() * (2 * Math.random() - 1);
+                double thetax = MULT * eb.getXSpread() * (2 * ThreadLocalRandom.current().nextDouble() - 1);
+                double thetay = MULT * eb.getYSpread() * (2 * ThreadLocalRandom.current().nextDouble() - 1);
                 SimpleMatrix v = new SimpleMatrix(3, 1, true, new double[]{thetax, thetay, Math.sqrt(1 - thetax * thetax - thetay * thetay)});
                 if (ksi == null) {
                     polParam = directionFrequencyVolumePolarizationNoSpread(r, n, v, ray[10]);
@@ -1203,11 +1189,11 @@ public class ThompsonSource implements Cloneable {
                 }
                 prob = polParam[0] / ray[10];
             }
-            if (!Double.isNaN(prob)) {
+            if (Double.isFinite(prob)) {
                 sum += prob;
             }
             lcn++;
-        } while (prob / prob0 < Math.random() || Double.isNaN(prob));
+        } while (prob / prob0 < ThreadLocalRandom.current().nextDouble() || !Double.isFinite(prob));
 
         // Calculating the rotated polarization vector and getting the full polarizaation state
         n = new SimpleMatrix(3, 1, true, new double[]{ray[3], ray[4], ray[5]});
@@ -1410,8 +1396,8 @@ public class ThompsonSource implements Cloneable {
      */
     private double[] getPolarization(double[] ksiVector) {
         double[] pol = new double[4];
-        Complex phase1 = Complex.I.multiply(Math.random() * 2 * Math.PI).exp();
-        Complex phase2 = Complex.I.multiply(Math.random() * 2 * Math.PI).exp();
+        Complex phase1 = Complex.I.multiply(ThreadLocalRandom.current().nextDouble() * 2 * Math.PI).exp();
+        Complex phase2 = Complex.I.multiply(ThreadLocalRandom.current().nextDouble() * 2 * Math.PI).exp();
         double p = Math.sqrt(ksiVector[0] * ksiVector[0] + ksiVector[1] * ksiVector[1] + ksiVector[2] * ksiVector[2]);
         //If p > 1 reducing it to 1
         p = p > 1 ? 1 : p;
@@ -1419,8 +1405,8 @@ public class ThompsonSource implements Cloneable {
         if (ksiVector[0] == -p) {
             pol[0] = Math.sqrt((1 - ksiVector[0]) / 2);
             pol[1] = Math.sqrt((1 + ksiVector[0]) / 2);
-            pol[2] = Math.random() * 2 * Math.PI;
-            pol[3] = Math.random() * 2 * Math.PI;
+            pol[2] = ThreadLocalRandom.current().nextDouble() * 2 * Math.PI;
+            pol[3] = ThreadLocalRandom.current().nextDouble() * 2 * Math.PI;
         } else {
             //General case
             double k1 = Math.sqrt(1 - p);

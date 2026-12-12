@@ -97,7 +97,6 @@ public class ThomsonJFrame extends javax.swing.JFrame {
         this.gfMonteCarloNumberBox = getIntegerFormattedTextField(50000, 1, 100000000);
         this.gfMonteCarloEmittanceNumberBox = getIntegerFormattedTextField(30000, 1, 100000000);
         this.numericallPrecisionBox = getDoubleFormattedTextField(1e-4, 1e-10, 1e-1, true);
-        this.shiftFactorBox = getDoubleFormattedTextField(1.0, 1e-100, 1e100, true);
         this.xSizeBox = getIntegerFormattedTextField(300, 1, 10000);
         this.ySizeBox = getIntegerFormattedTextField(200, 1, 10000);
         this.xRangeBox = getDoubleFormattedTextField(20.0, 0.0, 100.0, false);
@@ -2377,7 +2376,7 @@ public class ThomsonJFrame extends javax.swing.JFrame {
     private boolean working = false, rayWorking = false;
     private SwingWorker<Void, Void> mainWorker, rayWorker;
     JFormattedTextField rayNumberBox, rayXAngleRangeBox, rayYAngleRangeBox, rayMinEnergyBox, rayEnergyRangeBox,
-            gfMonteCarloNumberBox, gfMonteCarloEmittanceNumberBox, numericallPrecisionBox, shiftFactorBox, xSizeBox, ySizeBox, xRangeBox,
+            gfMonteCarloNumberBox, gfMonteCarloEmittanceNumberBox, numericallPrecisionBox, xSizeBox, ySizeBox, xRangeBox,
             yRangeBox, xEnergyRangeBox, threadsNumberBox, ksi1Box, ksi2Box, ksi3Box;
 
     private File bFile = null, pFile = null;
@@ -3471,7 +3470,6 @@ public class ThomsonJFrame extends javax.swing.JFrame {
             "<html>Number of points in the Monte Carlo<br/> calculation of the geometric factor:</html>", gfMonteCarloNumberBox,
             "<html>Number of points in the Monte Carlo<br/> averaging over electron directions:</html>", gfMonteCarloEmittanceNumberBox,
             "<html>Relative precision of <br/> the numerical integration in<br/> calculations of the brilliance and polarization:</html>", numericallPrecisionBox,
-            "<html>Multiplication factor for the numerical shift<br/> in the angular integrals:</html>", shiftFactorBox,
             "<html>Number of used threads:</html>", threadsNumberBox
         };
         int option = JOptionPane.showConfirmDialog(null, message, "Shadow parameters", JOptionPane.OK_CANCEL_OPTION);
@@ -3479,7 +3477,6 @@ public class ThomsonJFrame extends javax.swing.JFrame {
             tsource.setNpGeometricFactor((int) gfMonteCarloNumberBox.getValue());
             tsource.setNpEmittance((int) gfMonteCarloEmittanceNumberBox.getValue());
             tsource.setPrecision((double) numericallPrecisionBox.getValue());
-            tsource.setShiftfactor((double) shiftFactorBox.getValue());
             tsource.setThreadNumber((int) threadsNumberBox.getValue());
         }
     }//GEN-LAST:event_jMenuItemNumericalActionPerformed
@@ -3760,8 +3757,8 @@ public class ThomsonJFrame extends javax.swing.JFrame {
                             return fn.get(ia[0]).apply(rescash);
                         }
                         //If NaNs use the saved values
-                        if (res[0] == 0 || Double.isNaN(res[0]) || Double.isNaN(res[1])
-                                || Double.isNaN(res[2]) || Double.isNaN(res[3])) {
+                        if (res[0] == 0 || !Double.isFinite(res[0]) || !Double.isFinite(res[1])
+                                || !Double.isFinite(res[2]) || !Double.isFinite(res[3])) {
                             return fn.get(ia[0]).apply(rescash);
                         }
                         xpcash[0] = xp;
