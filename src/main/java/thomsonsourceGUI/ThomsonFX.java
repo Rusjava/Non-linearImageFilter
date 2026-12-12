@@ -155,6 +155,7 @@ public class ThomsonFX extends Application {
     private ProgressBar mainProgressBar = new ProgressBar(0);
     private Button startButton = new Button("Start");
     private Task<Void> mainTask;
+    private Task<Void> crossSectionTask;
 
     // Ray generation state
     private int numberOfRays = 1000;
@@ -272,6 +273,13 @@ public class ThomsonFX extends Application {
         pickupSlider.valueProperty().addListener((obs, oldV, newV) -> {
             sliderposition = newV.intValue();
             if (!pickupSlider.isValueChanging()) {
+                recomputeCrossSection();
+            }
+        });
+        // The value property no longer fires when the user releases the thumb,
+        // so trigger the recompute from the value-changing property instead.
+        pickupSlider.valueChangingProperty().addListener((obs, wasChanging, isChanging) -> {
+            if (!isChanging) {
                 recomputeCrossSection();
             }
         });
@@ -492,8 +500,11 @@ public class ThomsonFX extends Application {
         if (xenergydata.getudata() == null) {
             return;
         }
+        if (crossSectionTask != null && crossSectionTask.isRunning()) {
+            crossSectionTask.cancel(true);
+        }
         hoffset = xsize * xstep * (sliderposition - 50) / 100;
-        Task<Void> task = new Task<Void>() {
+        crossSectionTask = new Task<Void>() {
             @Override
             protected Void call() throws Exception {
                 fluxcrossdata.setup(xsize, ysize, estep, ystep, xenergydata.func(hoffset, 0.0) * 1e3, 0.0);
@@ -503,7 +514,7 @@ public class ThomsonFX extends Application {
                 return null;
             }
         };
-        task.setOnSucceeded(e -> {
+        crossSectionTask.setOnSucceeded(e -> {
             fluxCrossViewer.setChart(ChartUtils.createChart(ChartUtils.createDataset(fluxcrossdata, true, sliderposition), fluxcrossdata,
                     "X-ray energy, eV", "theta_y, mrad"));
             fluxCrossColorBar.setChart(ChartUtils.createColorBar(fluxcrossdata, "mrad\u207B\u00B2\u00B7s\u207B\u00B9\u00B70.1%\u00B710\u2077"));
@@ -511,7 +522,7 @@ public class ThomsonFX extends Application {
                     ChartUtils.createLineDataset(xenergycrossdata, new String[]{"Energy cross section"}),
                     "theta_y, mrad", "Energy, keV"));
         });
-        new Thread(task).start();
+        new Thread(crossSectionTask).start();
     }
 
     // ---- Calculation boxes ----

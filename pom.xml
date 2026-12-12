@@ -13,7 +13,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>26</maven.compiler.release>
         <maven.build.timestamp.format>yyyy-MM-dd</maven.build.timestamp.format>
-        <exec.mainClass>thomsonsource.Launcher</exec.mainClass>
+        <exec.mainClass>thomsonsourceGUI.Launcher</exec.mainClass>
         <javafx.version>26.0.2</javafx.version>
         <ejml.version>0.43.1</ejml.version>
         <jfreechart.version>1.5.6</jfreechart.version>
@@ -41,7 +41,7 @@
                     <arguments>
                         <argument>-classpath</argument>
                         <classpath/>
-                        <argument>thomsonsource.Launcher</argument>
+                        <argument>thomsonsourceGUI.Launcher</argument>
                     </arguments>
                 </configuration>
             </plugin>
@@ -54,7 +54,7 @@
                         <manifest>
                             <addClasspath>true</addClasspath>
                             <classpathPrefix>lib/</classpathPrefix>
-                            <mainClass>thomsonsource.Launcher</mainClass>
+                            <mainClass>thomsonsourceGUI.Launcher</mainClass>
                         </manifest>
                         <manifestEntries>
                             <Implementation-Title>Thomson source simulations</Implementation-Title>
