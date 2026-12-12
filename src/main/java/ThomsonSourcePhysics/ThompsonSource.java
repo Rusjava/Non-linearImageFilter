@@ -104,7 +104,7 @@ public class ThompsonSource implements Cloneable {
     /**
      * Precision in calculations of the brilliance
      */
-    private double precision = 0.0001;
+    private double precision = 0.001;
 
     /**
      * Normalized total flux from the source
@@ -229,8 +229,8 @@ public class ThompsonSource implements Cloneable {
      * @return a new integrator
      */
     private BaseAbstractUnivariateIntegrator newIntegrator() {
-        return new IterativeLegendreGaussIntegrator(5, getPrecision(),
-                IterativeLegendreGaussIntegrator.DEFAULT_ABSOLUTE_ACCURACY);
+        return new AdaptiveLegendreGaussIntegrator(15, getPrecision(),
+                BaseAbstractUnivariateIntegrator.DEFAULT_ABSOLUTE_ACCURACY);
     }
 
     /**

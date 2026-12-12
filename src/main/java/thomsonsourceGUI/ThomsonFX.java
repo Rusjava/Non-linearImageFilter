@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
@@ -70,6 +71,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import org.ejml.simple.SimpleMatrix;
+import org.jfree.chart.JFreeChart;
 import org.jfree.chart.fx.ChartViewer;
 
 /**
@@ -495,6 +497,10 @@ public class ThomsonFX extends Application {
                 maxValues = new String[]{"50", "100", "10", "50", "5", "5", "5", "3", "50", "1", "100", "5"};
             }
             this.viewer = new ChartViewer();
+            // The ChartViewer's preferred size is 0 by default, so give it a
+            // non-zero size so the TitledPane allocates room for the chart.
+            viewer.setMinSize(200, 200);
+            viewer.setPrefSize(500, 300);
             viewer.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
             paramBox.getItems().addAll(shortLabels);
             paramBox.setPrefWidth(320);
@@ -645,6 +651,10 @@ public class ThomsonFX extends Application {
                 worker.cancel(true);
                 return;
             }
+            // Apply the current main-window parameter values before cloning,
+            // so the calculation reflects the latest edits even if Start has
+            // not been clicked since they were changed.
+            applyParameters();
             try {
                 clone = (ThompsonSource) tsource.clone();
             } catch (CloneNotSupportedException ex) {
@@ -682,15 +692,26 @@ public class ThomsonFX extends Application {
                             }
                         }
                     }
-                    chartParam.setup(func, xsize, step, offset);
+                    // Report 0 immediately so the progress bar becomes
+                    // determinate (not the indeterminate "bouncing" animation)
+                    // before the first point is computed.
+                    updateProgress(0, xsize);
+                    chartParam.setup(func, xsize, step, offset,
+                            i -> updateProgress(i, xsize));
                     return null;
                 }
             };
             progress.progressProperty().bind(worker.progressProperty());
             worker.setOnSucceeded(e -> {
-                viewer.setChart(ChartUtils.createLineChart(
+                JFreeChart chart = ChartUtils.createLineChart(
                         ChartUtils.createLineDataset(chartParam, keys()),
-                        labels[index], rangeLabel()));
+                        labels[index], rangeLabel());
+                if (kind == CalcKind.POLARIZATION) {
+                    // Stokes parameters range from -1 to 1; keep the full range
+                    // so parameters close to zero remain visible.
+                    chart.getXYPlot().getRangeAxis().setRange(-1.0, 1.0);
+                }
+                viewer.setChart(chart);
                 saveButton.setDisable(false);
                 calcButton.setText("Calculate");
                 worker = null;
@@ -703,6 +724,10 @@ public class ThomsonFX extends Application {
             worker.setOnFailed(e -> {
                 calcButton.setText("Calculate");
                 worker = null;
+                Throwable t = worker.getException();
+                if (t != null) {
+                    showError("Calculation failed: " + t.getMessage());
+                }
             });
             calcButton.setText("Terminate");
             saveButton.setDisable(true);
@@ -1314,6 +1339,8 @@ public class ThomsonFX extends Application {
     }
 
     public static void main(String[] args) {
+        // Force the decimal dot (not comma) in all number formatting.
+        Locale.setDefault(Locale.ROOT);
         launch(args);
     }
 }

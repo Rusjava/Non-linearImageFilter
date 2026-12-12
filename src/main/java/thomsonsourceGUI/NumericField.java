@@ -17,6 +17,8 @@
 package thomsonsourceGUI;
 
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 import java.util.function.UnaryOperator;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
@@ -30,7 +32,10 @@ import javafx.scene.control.TextFormatter;
  */
 public final class NumericField {
 
-    private static final DecimalFormat FORMAT = new DecimalFormat("0.####");
+    // Use a locale-independent format so numbers always use the decimal dot
+    // (not a comma, as some locales would produce).
+    private static final DecimalFormat FORMAT = new DecimalFormat("0.####",
+            DecimalFormatSymbols.getInstance(Locale.ROOT));
 
     private NumericField() {
     }

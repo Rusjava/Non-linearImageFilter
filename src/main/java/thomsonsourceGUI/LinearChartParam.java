@@ -162,6 +162,24 @@ public class LinearChartParam {
      */
     public void setup(List<Function<Double, Double>> f, int size,
             double step, double offset) throws InterruptedException {
+        setup(f, size, step, offset, null);
+    }
+
+    /**
+     * Setting up data based on a given function, optionally reporting progress
+     * after each data point.
+     *
+     * @param f functional array to get data from
+     * @param size
+     * @param step
+     * @param offset
+     * @param progressListener called with the number of completed points
+     *        (1..size), or null for no reporting
+     * @throws java.lang.InterruptedException
+     */
+    public void setup(List<Function<Double, Double>> f, int size,
+            double step, double offset, java.util.function.IntConsumer progressListener)
+            throws InterruptedException {
         this.size = size;
         this.step = step;
         this.offset = offset;
@@ -177,6 +195,9 @@ public class LinearChartParam {
                     throw new InterruptedException();
                 }
                 this.data[k][i] = f.get(k).apply(xp);
+            }
+            if (progressListener != null) {
+                progressListener.accept(i + 1);
             }
         }
         setExtr();
