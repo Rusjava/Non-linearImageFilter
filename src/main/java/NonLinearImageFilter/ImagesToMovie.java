@@ -84,18 +84,20 @@ public final class ImagesToMovie {
 
     /**
      * Converts a grayscale double matrix to an 8-bit RGB {@link BufferedImage},
-     * scaling the values from {@code [0, maxValue]} to {@code [0, 255]}.
+     * scaling the values from {@code [0, maxValue]} to {@code [0, 1]} and
+     * encoding them with the sRGB transfer function to match the on-screen
+     * presentation.
      */
     private static BufferedImage to8BitGray(double[][] data, double maxValue) {
         int height = data.length;
         int width = data[0].length;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
         byte[] pixels = ((DataBufferByte) image.getRaster().getDataBuffer()).getData();
-        double scale = maxValue > 0 ? 255.0 / maxValue : 0.0;
+        double scale = maxValue > 0 ? 1.0 / maxValue : 0.0;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int value = (int) Math.round(data[y][x] * scale);
-                value = Math.max(0, Math.min(255, value));
+                double linear = Math.max(0.0, Math.min(1.0, data[y][x] * scale));
+                int value = (int) Math.round(255.0 * ImageData.toSrgb(linear));
                 int index = (y * width + x) * 3;
                 pixels[index] = (byte) value;
                 pixels[index + 1] = (byte) value;

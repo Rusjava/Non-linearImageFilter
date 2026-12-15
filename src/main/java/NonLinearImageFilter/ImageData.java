@@ -160,7 +160,9 @@ public final class ImageData {
 
     /**
      * Converts a pixel matrix to an 8-bit {@link WritableImage} for display,
-     * scaling the values from {@code [0, maxValue]} to {@code [0, 255]}.
+     * scaling the values from {@code [0, maxValue]} to {@code [0, 1]} and
+     * encoding them with the sRGB transfer function so that linear-light
+     * midtones are brightened to match the legacy Swing renderer.
      *
      * @param data     the pixel matrix
      * @param maxValue the value that maps to white
@@ -171,16 +173,31 @@ public final class ImageData {
         int width = data[0].length;
         WritableImage image = new WritableImage(width, height);
         PixelWriter writer = image.getPixelWriter();
-        double scale = maxValue > 0 ? 255.0 / maxValue : 0.0;
+        double scale = maxValue > 0 ? 1.0 / maxValue : 0.0;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
-                int v = (int) Math.round(data[y][x] * scale);
-                v = Math.max(0, Math.min(255, v));
+                double linear = Math.max(0.0, Math.min(1.0, data[y][x] * scale));
+                int v = (int) Math.round(255.0 * toSrgb(linear));
                 int argb = 0xff000000 | (v << 16) | (v << 8) | v;
                 writer.setArgb(x, y, argb);
             }
         }
         return image;
+    }
+
+    /**
+     * Encodes a linear-light value in {@code [0, 1]} with the sRGB transfer
+     * function defined by IEC 61966-2-1, matching the implicit gray-to-sRGB
+     * conversion that Java2D applied when the legacy Swing renderer painted a
+     * linear {@code CS_GRAY} image.
+     *
+     * @param linear the linear-light value in {@code [0, 1]}
+     * @return the sRGB-encoded value in {@code [0, 1]}
+     */
+    static double toSrgb(double linear) {
+        return linear <= 0.0031308
+                ? 12.92 * linear
+                : 1.055 * Math.pow(linear, 1.0 / 2.4) - 0.055;
     }
 
     /**
