@@ -286,7 +286,7 @@ public class LaserPulse implements Cloneable {
     private double rk;
 
     /**
-     * hc constant
+     * Reduced Planck constant times the speed of light (hc/2pi), J*m
      */
-    public static final double HC = 3.1614e-26;
+    public static final double HC = 3.1615267734966924e-26;
 }

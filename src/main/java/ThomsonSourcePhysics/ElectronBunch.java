@@ -361,9 +361,9 @@ public class ElectronBunch implements Cloneable {
     private SimpleMatrix shift;
 
     /**
-     * The charge of electron
+     * The charge of electron, C (CODATA 2019 exact value)
      */
-    public static final double E = 1.602e-19;
+    public static final double E = 1.602176634e-19;
     
     /**
      * The mass of electron in MeV
