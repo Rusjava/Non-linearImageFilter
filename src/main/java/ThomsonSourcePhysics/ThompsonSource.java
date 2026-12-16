@@ -1027,7 +1027,8 @@ public class ThompsonSource implements Cloneable {
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
-                / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
+                / Math.sqrt(Math.pow(lp.getLength(), 2) * (Math.pow(n.get(0), 2) + Math.pow(n.get(1), 2))
+                        + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
             u = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
@@ -1058,7 +1059,8 @@ public class ThompsonSource implements Cloneable {
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
-                / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
+                / Math.sqrt(Math.pow(lp.getLength(), 2) * (Math.pow(n.get(0), 2) + Math.pow(n.get(1), 2))
+                        + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
             mlt = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
@@ -1090,7 +1092,8 @@ public class ThompsonSource implements Cloneable {
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
-                / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
+                / Math.sqrt(Math.pow(lp.getLength(), 2) * (Math.pow(n.get(0), 2) + Math.pow(n.get(1), 2))
+                        + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
             u = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,
@@ -1121,7 +1124,8 @@ public class ThompsonSource implements Cloneable {
         UnivariateVolumeFlux func = new UnivariateVolumeFlux(r0, n);
         //Semiwidth of the integration interval
         double semiwidth = INT_RANGE * lp.getLength() * lp.getWidth(0)
-                / Math.sqrt(Math.pow(lp.getLength() * n.get(0), 2) + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
+                / Math.sqrt(Math.pow(lp.getLength(), 2) * (Math.pow(n.get(0), 2) + Math.pow(n.get(1), 2))
+                        + lp.getWidth2(0) * Math.pow(n.get(2), 2)) / 2;
 
         try {
             mlt = integrator.integrate(MAXIMAL_NUMBER_OF_EVALUATIONS, func,

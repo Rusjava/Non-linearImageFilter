@@ -27,8 +27,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 $AppName     = "TSourceXG"
-$AppVersion  = "3.0"
-$MainJar     = "ThomsonSource-3.0.jar"
+$AppVersion  = "3.1"
+$MainJar     = "ThomsonSource-3.1.jar"
 $MainClass   = "thomsonsourceGUI.Launcher"
 
 $SfcJar      = "ShadowFileConverter-4.1.0.jar"

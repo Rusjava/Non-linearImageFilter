@@ -536,11 +536,13 @@ public class ThomsonFX extends Application {
         private final TextField maxField = new TextField("100");
         private final CheckBox spreadCheck = new CheckBox("Spread");
         private final TextField angleField = NumericField.create(0, 0, 100);
+        private final TextField azimuthField = NumericField.create(0, 0, 360);
         private final TextField energyField = NumericField.create(46, 0, 100000);
         private final ComboBox<String> gfModeBox = new ComboBox<>();
         private final Label minUnit = new Label();
         private final Label maxUnit = new Label();
         private final Label angleUnit = new Label("mrad");
+        private final Label azimuthUnit = new Label("deg");
         private final Label energyUnit = new Label("keV");
         private final Button calcButton = new Button("Calculate");
         private final Button saveButton = new Button("Save");
@@ -714,7 +716,8 @@ public class ThomsonFX extends Application {
             param.add(progress, 1, 1);
 
             if (kind != CalcKind.GEOMETRIC_FACTOR) {
-                param.add(new HBox(6, new Label("Angle"), angleField, angleUnit), 2, 0);
+                param.add(new HBox(6, new Label("Angle"), angleField, angleUnit,
+                        new Label("Azimuth"), azimuthField, azimuthUnit), 2, 0);
                 param.add(new HBox(6, new Label("Energy"), energyField, energyUnit), 2, 1);
             }
 
@@ -765,6 +768,7 @@ public class ThomsonFX extends Application {
             final double min = Double.parseDouble(minField.getText());
             final double max = Double.parseDouble(maxField.getText());
             final double angle = NumericField.read(angleField, 0, 100, 0);
+            final double azimuth = NumericField.read(azimuthField, 0, 360, 0);
             final double energy = NumericField.read(energyField, 0, 100000, 46);
             final int gfMode = kind == CalcKind.GEOMETRIC_FACTOR
                     ? gfModeBox.getSelectionModel().getSelectedIndex() : 0;
@@ -777,7 +781,7 @@ public class ThomsonFX extends Application {
                     List<Function<Double, Double>> func = new ArrayList<>();
                     switch (kind) {
                         case BRILLIANCE ->
-                            func.add(xp -> brilliance(xp, index, angle, energy, clone));
+                            func.add(xp -> brilliance(xp, index, angle, azimuth, energy, clone));
                         case GEOMETRIC_FACTOR -> {
                             func.add(xp -> geometricFactor(xp, index, gfMode, clone));
                             func.add(xp -> approxGeometricFactor(xp, index, gfMode, clone));
@@ -787,7 +791,7 @@ public class ThomsonFX extends Application {
                             final double[] xpcash = new double[]{-1};
                             for (int i = 0; i < ThompsonSource.NUMBER_OF_POL_PARAM; i++) {
                                 final int comp = i;
-                                func.add(xp -> polarization(xp, index, comp, angle, energy, clone, rescash, xpcash));
+                                func.add(xp -> polarization(xp, index, comp, angle, azimuth, energy, clone, rescash, xpcash));
                             }
                         }
                     }
@@ -873,10 +877,11 @@ public class ThomsonFX extends Application {
         }
     }
 
-    private double brilliance(double xp, int index, double angle, double energy, ThompsonSource ts) {
+    private double brilliance(double xp, int index, double angle, double azimuth, double energy, ThompsonSource ts) {
         double x = xp * conversionValue(index);
         applyParameter(ts, index, x);
         double ang = angle * 1e-3;
+        double phi = azimuth * Math.PI / 180;
         double e = energy * ElectronBunch.E * 1e3;
         switch (index) {
             case 10 -> e = x;
@@ -890,7 +895,8 @@ public class ThomsonFX extends Application {
         double factor = (index == 0 || index == 1) ? 1e-15 * normfactor : normfactor;
         return ts.directionFrequencyBrilliance(
                 new SimpleMatrix(3, 1, true, new double[]{0, 0, 0}),
-                new SimpleMatrix(3, 1, true, new double[]{Math.sin(ang), 0, Math.cos(ang)}),
+                new SimpleMatrix(3, 1, true, new double[]{
+                    Math.sin(ang) * Math.cos(phi), Math.sin(ang) * Math.sin(phi), Math.cos(ang)}),
                 new SimpleMatrix(3, 1, true, new double[]{0, 0, 1}), e) * factor;
     }
 
@@ -911,11 +917,12 @@ public class ThomsonFX extends Application {
                 : ts.getApproxGeometricFactor() * ts.getTotalFlux() * 1e-12;
     }
 
-    private double polarization(double xp, int index, int component, double angle, double energy,
+    private double polarization(double xp, int index, int component, double angle, double azimuth, double energy,
             ThompsonSource ts, double[] rescash, double[] xpcash) {
         double x = xp * conversionValue(index);
         applyParameter(ts, index, x);
         double ang = angle * 1e-3;
+        double phi = azimuth * Math.PI / 180;
         double e = energy * ElectronBunch.E * 1e3;
         switch (index) {
             case 10 -> e = x;
@@ -929,7 +936,8 @@ public class ThomsonFX extends Application {
             double[] res;
             try {
                 res = ts.directionFrequencyPolarization(
-                        new SimpleMatrix(3, 1, true, new double[]{Math.sin(ang), 0, Math.cos(ang)}),
+                        new SimpleMatrix(3, 1, true, new double[]{
+                            Math.sin(ang) * Math.cos(phi), Math.sin(ang) * Math.sin(phi), Math.cos(ang)}),
                         new SimpleMatrix(3, 1, true, new double[]{0, 0, 1}), e);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
