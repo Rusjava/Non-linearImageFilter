@@ -4,7 +4,8 @@
 # The installer supports:
 #   - choosing the installation folder (--win-dir-chooser),
 #   - Start-menu and desktop shortcuts (--win-menu / --win-shortcut),
-#   - association of .jar files with the application (--file-associations).
+#   - association of .jar files with the application (--file-associations),
+#   - a second application, ShadowFileConverter (--add-launcher).
 #
 # Prerequisites (build machine only):
 #   - A JDK (26 or newer) with jpackage.
@@ -13,12 +14,14 @@
 #     plus the extension packages jpackage requires:
 #       wix extension add -g WixToolset.Util.wixext/4.0.5 WixToolset.UI.wixext/4.0.5
 #   - A successful `mvnw package` first (produces target/ThomsonSource-3.0.jar + target/lib).
+#   - ShadowFileConverter built (`mvnw package`) in the repo referenced by -SfcRepo.
 #
 # Usage:
-#   .\create-installer.ps1 [-JdkHome <path>]
+#   .\create-installer.ps1 [-JdkHome <path>] [-SfcRepo <path>]
 
 param(
-    [string]$JdkHome = "C:\Program Files\Java\jdk-27.0.1.0.3"
+    [string]$JdkHome = "C:\Program Files\Java\jdk-27.0.1.0.3",
+    [string]$SfcRepo = "C:\Java\Projects\ShadowFileConverter"
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +30,10 @@ $AppName     = "TSourceXG"
 $AppVersion  = "3.0"
 $MainJar     = "ThomsonSource-3.0.jar"
 $MainClass   = "thomsonsourceGUI.Launcher"
+
+$SfcJar      = "ShadowFileConverter-4.1.0.jar"
+$SfcLauncher = "ShadowFileConverter"
+$SfcProps    = "shadowconverter.properties"
 
 $jpackage = Join-Path $JdkHome "bin\jpackage.exe"
 $inputDir = Join-Path $PSScriptRoot "target\jpackage-input"
@@ -42,6 +49,18 @@ if (Test-Path $inputDir) { Remove-Item $inputDir -Recurse -Force }
 New-Item -ItemType Directory -Path $inputDir | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "target\$MainJar") $inputDir
 Copy-Item (Join-Path $PSScriptRoot "target\lib\*.jar") $inputDir
+
+# Also stage the ShadowFileConverter application (as a second launcher).
+$sfcJarPath = Join-Path $SfcRepo "target\$SfcJar"
+if (-not (Test-Path $sfcJarPath)) {
+    throw "ShadowFileConverter jar not found at $sfcJarPath (run `mvnw package` there first)"
+}
+Copy-Item $sfcJarPath $inputDir
+Copy-Item (Join-Path $SfcRepo "target\lib\*.jar") $inputDir
+
+if (-not (Test-Path (Join-Path $PSScriptRoot $SfcProps))) {
+    throw "Launcher properties file not found: $SfcProps"
+}
 
 if (-not (Test-Path $jarAssoc)) {
     throw "File association config not found: $jarAssoc"
@@ -59,6 +78,7 @@ $jpackageArgs = @(
     "--input", $inputDir,
     "--main-jar", $MainJar,
     "--main-class", $MainClass,
+    "--add-launcher", "$SfcLauncher=$(Join-Path $PSScriptRoot $SfcProps)",
     "--win-dir-chooser",
     "--win-menu", "--win-menu-group", $AppName,
     "--win-shortcut",
