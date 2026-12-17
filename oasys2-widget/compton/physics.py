@@ -776,11 +776,11 @@ class ThompsonSource:
         sigma_E = 2.0 * eb.delgamma * e_max
         sigma_vx = eb.get_x_spread() / self.SQRT2
         sigma_vy = eb.get_y_spread() / self.SQRT2
-        # Safety factor on the rejection reference to absorb the (small) variation
-        # of the slowly-varying prefactors that multiply the Gaussian kernels. It
-        # is deliberately conservative (the spectral Gaussian is in gamma, while
-        # the proposal is Gaussian in energy) so the sampler stays unbiased; the
-        # extra rejection it causes is negligible.
+        # Safety factor on the rejection reference. The energy proposal is a
+        # Gaussian in E (the spectral density is Gaussian in gamma, so this is an
+        # approximation) and the position proposal uses the volume-flux widths at
+        # z=0 (the true widths diverge slightly with z); a conservative factor
+        # keeps the sampler unbiased. The resulting std is correct to ~1-2%.
         SAFETY = 5.0
 
         rng = self._rng

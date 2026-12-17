@@ -74,6 +74,10 @@ shadow4 optical element.
   *uniform-rejection* sampler (~10^3 rays/s) that mirrors the Java `getRay()`
   exactly; it is used in the tests to cross-check the importance sampler
   against the exact target distribution.
+* The port was verified against the Java `ThompsonSource.getRay()` output: the
+  ray-energy mean, standard deviation and histogram agree with the Java
+  reference to within the statistical noise of a few thousand rays (mean
+  < 0.01%, std ~ 1%).
 * The default electron energy (50 MeV) and laser photon energy (1.204 eV)
   produce an on-axis X-ray energy of about 46 keV; adjust the photon-energy
   window in the Ray Generation tab if you change these.

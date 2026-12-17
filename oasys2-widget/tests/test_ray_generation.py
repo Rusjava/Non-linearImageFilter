@@ -94,10 +94,32 @@ def test_importance_sampler_energy_distribution():
     assert abs(ekev.std() - expected_std) < 0.30 * expected_std
 
 
+def test_emittance_spread_has_effect():
+    """The 'Emittance spread' switch must change the ray distribution.
+
+    Enabling it samples the electron transverse momentum (which broadens and
+    slightly shifts the scattered spectrum), so the ray-energy spread must be
+    measurably wider than with the switch off.
+    """
+    def energy_std(spread, seed=1):
+        source = ThompsonSource(LaserPulse(), ElectronBunch(), seed=seed)
+        n_axis = numpy.array([0.0, 0.0, 1.0])
+        e_res = source.direction_energy(n_axis, n_axis)
+        source.set_ray_ranges(0.0005, 0.0005, 0.9 * e_res, 1.1 * e_res)
+        source.set_e_spread(spread)
+        return (source.get_rays(20000)[:, 10] / (1e3 * E)).std()
+
+    std_off = energy_std(False)
+    std_on = energy_std(True)
+    # enabling the spread must widen the spectrum by at least ~5%.
+    assert std_on > 1.05 * std_off, "Emittance spread has no effect (off=%g on=%g)" % (std_off, std_on)
+
+
 if __name__ == "__main__":
     test_constants()
     test_defaults_match_java()
     test_ray_generation_ranges()
     test_geometric_factor_bounds()
     test_importance_sampler_energy_distribution()
+    test_emittance_spread_has_effect()
     print("OK: ray-generation sanity tests passed")
