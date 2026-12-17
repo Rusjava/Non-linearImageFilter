@@ -187,6 +187,16 @@ class ThompsonSource:
         return (1 + csphi * mv) * self.lp.photonenergy \
             / (1 - cs * mv + self.lp.photonenergy / self._MC2_SI / self.eb.gamma * (1 + cs))
 
+    def _direction_energy_vec(self, n, v):
+        """Vectorized :meth:`direction_energy`. ``n`` and ``v`` are ``(N, 3)``."""
+        mv = numpy.sqrt(1.0 - 1.0 / self.eb.gamma / self.eb.gamma)
+        csphi = numpy.sum(v * self.lp.direction, axis=1)
+        cs = numpy.sum(n * v, axis=1)
+        if not self.is_compton:
+            return (1.0 + csphi * mv) * self.lp.photonenergy / (1.0 - cs * mv)
+        return (1.0 + csphi * mv) * self.lp.photonenergy \
+            / (1.0 - cs * mv + self.lp.photonenergy / self._MC2_SI / self.eb.gamma * (1.0 + cs))
+
     # ------------------------------------------------------------------ #
     # spectral flux / polarization, no spread                             #
     # ------------------------------------------------------------------ #
@@ -741,10 +751,12 @@ class ThompsonSource:
         This is a vectorized *importance-sampled* rejection sampler producing the
         same statistical distribution as repeated calls to :meth:`get_ray`, but
         orders of magnitude faster: positions are proposed from the volume-flux
-        Gaussian, energies from the on-axis spectral Gaussian, and (with emittance
-        spread) electron angles from their Gaussian, so the acceptance ratio stays
-        of order one instead of ~1e-4. The 18-column layout and the
-        ``montecarlo_counter`` accumulation match :meth:`get_ray`.
+        Gaussian, energies from a Gaussian centred on the *angle-dependent*
+        scattered energy, and (with emittance spread) electron angles uniformly
+        on the same box as the Java rejection (which truncates the Gaussian
+        angle distribution), so the acceptance ratio stays of order one instead
+        of ~1e-4. The 18-column layout and the ``montecarlo_counter``
+        accumulation match :meth:`get_ray`.
         """
         nrays = int(nrays)
         out = numpy.zeros((nrays, self.NUMBER_OF_COLUMNS))
@@ -773,9 +785,6 @@ class ThompsonSource:
         mu, A = self._volume_flux_gaussian_params()
         Sigma = numpy.linalg.inv(A) / 2.0
         L = numpy.linalg.cholesky(Sigma)
-        sigma_E = 2.0 * eb.delgamma * e_max
-        sigma_vx = eb.get_x_spread() / self.SQRT2
-        sigma_vy = eb.get_y_spread() / self.SQRT2
         # Safety factor on the rejection reference. The energy proposal is a
         # Gaussian in E (the spectral density is Gaussian in gamma, so this is an
         # approximation) and the position proposal uses the volume-flux widths at
@@ -798,8 +807,6 @@ class ThompsonSource:
             x = r[:, 0]
             y = r[:, 1]
             z = r[:, 2]
-            # energies from the on-axis spectral Gaussian
-            en = e_max + sigma_E * rng.standard_normal(batch)
             # angles uniform in the (tiny) ray box
             ax = self.ray_x_angle_range * (2 * rng.random(batch) - 1)
             ay = self.ray_y_angle_range * (2 * rng.random(batch) - 1)
@@ -807,13 +814,27 @@ class ThompsonSource:
             n_phys /= numpy.linalg.norm(n_phys, axis=1, keepdims=True)
 
             if self.e_spread:
-                thetax = sigma_vx * rng.standard_normal(batch)
-                thetay = sigma_vy * rng.standard_normal(batch)
+                # Electron transverse velocity proposed uniformly on
+                # [-2*spread, +2*spread], exactly as the Java getRay() does (its
+                # uniform rejection truncates the Gaussian angle distribution at
+                # that box).  Matching that truncation reproduces the Java
+                # spectrum, including its low-energy cutoff.
+                thetax = MULT * eb.get_x_spread() * (2 * rng.random(batch) - 1)
+                thetay = MULT * eb.get_y_spread() * (2 * rng.random(batch) - 1)
                 v = numpy.stack([thetax, thetay, numpy.sqrt(1 - thetax ** 2 - thetay ** 2)], axis=1)
             else:
                 thetax = numpy.zeros(batch)
                 thetay = numpy.zeros(batch)
                 v = numpy.tile(v_axis, (batch, 1))
+
+            # Energies from a Gaussian centered on the *angle-dependent*
+            # scattered energy, so the proposal tracks the spectral peak as the
+            # observation and electron angles vary.  This is what broadens (and
+            # red-shifts) the spectrum when the emittance spread is enabled; a
+            # proposal fixed at the on-axis energy would miss that tail.
+            e_peak = self._direction_energy_vec(n_phys, v)
+            sigma_E = numpy.sqrt(2.0) * eb.delgamma * e_peak
+            en = e_peak + sigma_E * rng.standard_normal(batch)
 
             vflux = self.volume_flux(x, y, z)
             if self.ksi is None:
@@ -832,18 +853,19 @@ class ThompsonSource:
             # whose weight is zero) cannot overflow and produce 0 * inf = NaN.
             dr = r - mu
             corr_r = numpy.exp(numpy.minimum(numpy.sum((dr @ A) * dr, axis=1), 700.0))
-            corr_E = numpy.exp(numpy.minimum((en - e_max) ** 2 / (2.0 * sigma_E ** 2), 700.0))
-            if self.e_spread:
-                corr_v = numpy.exp(numpy.minimum(thetax ** 2 / (2.0 * sigma_vx ** 2)
-                                                + thetay ** 2 / (2.0 * sigma_vy ** 2), 700.0))
-            else:
-                corr_v = 1.0
+            # q_e(e_max) / q_e(en), including the sigma_E(e_peak)/sigma_E(e_max)
+            # = e_peak/e_max normalisation ratio (sigma_E scales with e_peak).
+            # The electron angle is proposed uniformly (as in the Java code), so
+            # no angle-density correction is needed; the Gaussian angle
+            # distribution is applied directly through ``prob``.
+            corr_E = (e_peak / e_max) * numpy.exp(
+                numpy.minimum((en - e_peak) ** 2 / (2.0 * sigma_E ** 2), 700.0))
 
             in_range = (en >= self.min_energy) & (en <= self.max_energy)
             finite = numpy.isfinite(prob) & in_range & numpy.all(numpy.isfinite(r), axis=1)
-            total_sum += float((prob * corr_r * corr_E * corr_v)[finite].sum())
+            total_sum += float((prob * corr_r * corr_E)[finite].sum())
             total_iter += batch
-            ratio = (prob / prob0) * corr_r * corr_E * corr_v / SAFETY
+            ratio = (prob / prob0) * corr_r * corr_E / SAFETY
             accept = finite & (ratio >= rng.random(batch))
             inds = numpy.nonzero(accept)[0]
             take = inds[:nrays - filled]
