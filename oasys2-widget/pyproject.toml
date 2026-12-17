@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oasys2-compton"
+version = "0.1.0"
+description = "Laser-electron Compton (Thomson) X-ray source widget for OASYS 2.0"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Ruslan Feshchenko" }]
+keywords = ["oasys2", "shadow4", "compton", "thomson", "x-ray", "source"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "numpy",
+    "scipy",
+    "oasys2>=0.0.61",
+    "shadow4>=0.2.4",
+    "oasys2-shadow4",
+]
+
+[project.entry-points."oasys2.addons"]
+COMPTON = "orangecontrib.compton"
+
+[project.entry-points."oasys2.widgets"]
+"Compton Sources" = "orangecontrib.compton.widgets"
+
+[tool.setuptools.packages.find]
+include = ["compton*", "orangecontrib*"]
+
+[tool.setuptools.package-data]
+"orangecontrib.compton.widgets" = ["icons/*.png"]
