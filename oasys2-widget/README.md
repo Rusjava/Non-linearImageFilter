@@ -45,10 +45,12 @@ The widget then appears in the OASYS 2.0 canvas toolbox under
 
 > **numpy version note.** numpy 2.0–2.2 has a "temporary elision" bug on
 > Python 3.14 (numpy issue [#30435](https://github.com/numpy/numpy/issues/30435))
-> that silently mutates large temporaries in place, corrupting the vectorized
-> kernels. The ray sampler works around it by keeping the vectorized batch
-> small, but we strongly recommend upgrading to **numpy >= 2.3.0**, where the
-> bug is fixed.
+> that silently mutates large temporaries in place (corrupting the vectorized
+> kernels) and also breaks `numpy.histogram(..., weights=...)` (so shadow4's
+> beam plots fail with "operands could not be broadcast together"). The ray
+> sampler works around the elision bug by keeping its batch small, but the
+> histogram bug cannot be worked around, so **upgrade to numpy >= 2.3.0**,
+> where both are fixed.
 
 ## Usage
 
