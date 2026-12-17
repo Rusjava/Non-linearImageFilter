@@ -1,0 +1,792 @@
+"""
+Thompson (Compton) laser-electron X-ray source physics, ported faithfully from
+the Java ``ThompsonSource`` class.
+
+All quantities are SI; the 18-column ray layout and unit conversion to SHADOW
+conventions (cm, cm^-1) is handled by :class:`compton.compton_light_source.ComptonLightSource`.
+"""
+
+import numpy
+
+from scipy.special import erfinv
+from scipy.stats import qmc
+
+from .electron_bunch import ElectronBunch, E, MC2
+from .laser_pulse import LaserPulse, HC
+from .integrator import AdaptiveLegendreGaussIntegrator, MaxCountExceeded
+
+__all__ = ["ThompsonSource"]
+
+
+def _sobol_points(n, d):
+    """Return the first ``n`` points of a ``d``-dimensional Sobol sequence.
+
+    ``scipy`` warns when ``random(n)`` is called with a non-power-of-two ``n``
+    (the balance properties only hold for powers of two), so generate the next
+    power of two and slice, which yields exactly the same sequence.
+    """
+    n = int(max(1, n))
+    m = max(1, int(numpy.ceil(numpy.log2(n))))
+    return qmc.Sobol(d, scramble=False).random_base2(m)[:n]
+
+
+class ThompsonSource:
+    """The main physics class (port of ``ThompsonSource``).
+
+    Parameters
+    ----------
+    laser_pulse : LaserPulse
+    electron_bunch : ElectronBunch
+    """
+
+    INT_RANGE = 3.0
+    SQRT2 = numpy.sqrt(2.0)
+    NUMBER_OF_COLUMNS = 18
+    NUMBER_OF_POL_PARAM = 4
+    SIGMA_T = 6.65e-29
+    MAXIMAL_NUMBER_OF_EVALUATIONS = 1000000
+
+    # Constant used by the Compton cross-section (mc^2 in SI units).
+    _MC2_SI = MC2 * E * 1e6
+
+    def __init__(self, laser_pulse=None, electron_bunch=None, seed=1234567):
+        self.lp = laser_pulse if laser_pulse is not None else LaserPulse()
+        self.eb = electron_bunch if electron_bunch is not None else ElectronBunch()
+        self.thread_number = 1
+        self.partial_flux = 0.0
+        self.montecarlo_counter = 0
+
+        self.ray_x_angle_range = 0.0005
+        self.ray_y_angle_range = 0.0005
+        self.min_energy = 25 * 1e3 * E
+        self.max_energy = 35 * 1e3 * E
+        self.np_geometric_factor = 50000
+        self.np_emittance = 30000
+        self.precision = 0.001
+        self.total_flux = 0.0
+        self.geometric_factor = 1.0
+        self.e_spread = False
+        self.is_monte_carlo = True
+        self.is_compton = True
+        self.ksi = None
+
+        self._emittance_samples = None
+        self._emittance_samples_points = -1
+        self._rng = numpy.random.default_rng(seed)
+
+        self.calculate_total_flux()
+        self.calculate_geometric_factor()
+
+    # ------------------------------------------------------------------ #
+    # total flux                                                          #
+    # ------------------------------------------------------------------ #
+
+    def calculate_total_flux(self):
+        lp, eb = self.lp, self.eb
+        self.total_flux = self.SIGMA_T * eb.number * lp.number * lp.fq / numpy.pi / \
+            numpy.sqrt((lp.get_width2(0.0) + eb.get_x_width2(0.0)) *
+                       (lp.get_width2(0.0) + eb.get_y_width2(0.0)))
+
+    def calculate_angle_total_flux(self, max_angle):
+        gamma2 = self.eb.gamma * self.eb.gamma
+        v = numpy.sqrt(1 - 1 / gamma2)
+        v2 = v * v
+        cs = numpy.cos(max_angle)
+        result = 3.0 / 4 / gamma2 * ((1 - cs) / (1 - v * cs) / (1 - v)
+                * (5.0 / 6 + 1.0 / 6 / v2 - 1.0 / 6 / gamma2 / v2
+                   * (1 - v2 * cs) / (1 - v) / (1 - v * cs))
+                + 1.0 / 6 / gamma2 / v2 * (1 - cs * cs) / (1 - v * cs) ** 3) \
+            * self.total_flux * self.geometric_factor
+        return result
+
+    # ------------------------------------------------------------------ #
+    # geometric factor                                                    #
+    # ------------------------------------------------------------------ #
+
+    def calculate_geometric_factor(self):
+        eb, lp = self.eb, self.lp
+        mult = 3
+        wdx = mult * (eb.get_x_width(0.0) * lp.get_width(0.0)
+                      / numpy.sqrt(eb.get_x_width2(0.0) + lp.get_width2(0.0)))
+        wdy = mult * (eb.get_y_width(0.0) * lp.get_width(0.0)
+                      / numpy.sqrt(eb.get_y_width2(0.0) + lp.get_width2(0.0)))
+        length = mult * eb.length * lp.length / numpy.sqrt(eb.length * eb.length + lp.length * lp.length)
+        total = max(1, self.np_geometric_factor)
+        points = _sobol_points(total, 3)
+        x = eb.shift[0] / 2 + wdx * (2 * points[:, 0] - 1.0)
+        y = eb.shift[1] / 2 + wdy * (2 * points[:, 1] - 1.0)
+        z = eb.shift[2] / 2 + length * (2 * points[:, 2] - 1.0)
+        s = self.volume_flux(x, y, z).sum()
+        self.geometric_factor = 8 * wdx * wdy * length * s / total
+
+    def get_approx_geometric_factor(self):
+        lp, eb = self.lp, self.eb
+        dot = lp.direction[2]  # direction dot (0,0,1)
+        cs2 = (1 + dot) / 2
+        sn2 = (1 - dot) / 2
+        w2 = lp.get_width2(0) + eb.get_width2(0)
+        l2 = lp.length * lp.length + eb.length * eb.length
+        return numpy.sqrt(w2 / (l2 * sn2 + w2 * cs2) / cs2)
+
+    # ------------------------------------------------------------------ #
+    # volume flux (normalised 3-D Gaussian source density)                #
+    # ------------------------------------------------------------------ #
+
+    def volume_flux(self, x, y, z):
+        lp, eb = self.lp, self.eb
+        length = numpy.sqrt(lp.length * lp.length + eb.length * eb.length)
+        sn = lp.direction[1]
+        cs = lp.direction[2]
+        x0, y0, z0 = eb.shift[0], eb.shift[1], eb.shift[2]
+        x1 = x
+        y1 = -sn * z + cs * y
+        z1 = cs * z + sn * y
+        k = ((z + z1 - z0 - lp.delay) / length) ** 2 \
+            + (x - x0) ** 2 / eb.get_x_width2(z - z0) \
+            + (y - y0) ** 2 / eb.get_y_width2(z - z0) \
+            + (x1 ** 2 + y1 ** 2) / lp.get_width2(z1)
+        u = 2.0 / numpy.pi ** 1.5 * numpy.sqrt((lp.get_width2(0.0) + eb.get_x_width2(0.0))
+                * (lp.get_width2(0.0) + eb.get_y_width2(0.0))) \
+            / length / lp.get_width2(z1) / eb.get_x_width(z - z0) / eb.get_y_width(z - z0) * numpy.exp(-k)
+        return numpy.where(numpy.isfinite(u), u, 0.0)
+
+    # ------------------------------------------------------------------ #
+    # directional flux / energy                                           #
+    # ------------------------------------------------------------------ #
+
+    def direction_flux(self, n, v):
+        th = (1 - numpy.dot(n, v)) * 2
+        gamma2 = self.eb.gamma * self.eb.gamma
+        ac = self.lp.photonenergy / self._MC2_SI if self.is_compton else 0.0
+        if not self.is_compton:
+            return self.total_flux * 3.0 / 2 / numpy.pi * gamma2 * (1 + (th * gamma2) ** 2) \
+                / (1 + gamma2 * th) ** 4 * self.geometric_factor
+        return self.total_flux * 3.0 / 2 / numpy.pi * gamma2 * (1 + (th * gamma2) ** 2) \
+            / (1 + gamma2 * th) ** 2 \
+            / (1 + gamma2 * th + 4 * ac * self.eb.gamma) ** 2 * self.geometric_factor
+
+    def direction_energy(self, n, v):
+        mv = numpy.sqrt(1.0 - 1.0 / self.eb.gamma / self.eb.gamma)
+        csphi = numpy.dot(v, self.lp.direction)
+        cs = numpy.dot(n, v)
+        if not self.is_compton:
+            return (1 + csphi * mv) * self.lp.photonenergy / (1 - cs * mv)
+        return (1 + csphi * mv) * self.lp.photonenergy \
+            / (1 - cs * mv + self.lp.photonenergy / self._MC2_SI / self.eb.gamma * (1 + cs))
+
+    # ------------------------------------------------------------------ #
+    # spectral flux / polarization, no spread                             #
+    # ------------------------------------------------------------------ #
+
+    def _gamma_scattered(self, csphi, e, th):
+        """Scattered-photon relativistic gamma from the kinematics."""
+        ac = self.lp.photonenergy / self._MC2_SI if self.is_compton else 0.0
+        koef = 2 * (1 + csphi) * self.lp.photonenergy / e - th
+        return (2 * ac + numpy.sqrt(4 * ac * ac + koef)) / koef
+
+    def direction_frequency_flux_no_spread(self, n, v, e):
+        th2 = (1 - numpy.dot(n, v)) * 2
+        csphi = numpy.dot(v, self.lp.direction)
+        gamma = self._gamma_scattered(csphi, e, th2)
+        gamma2 = gamma * gamma
+        g_e = self.eb.gamma
+        res = self.total_flux * e * 1.5 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
+            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
+            / (1 + gamma2 * th2 + 4 * self._gamma_ac() * g_e) ** 2 \
+            / (1 + 2 * gamma * self._gamma_ac()) \
+            * (1 + ((1 - gamma2 * th2) / (1 + gamma2 * th2)) ** 2) \
+            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+        return res if numpy.isfinite(res) else 0.0
+
+    def _gamma_ac(self):
+        return self.lp.photonenergy / self._MC2_SI if self.is_compton else 0.0
+
+    def direction_frequency_polarization_no_spread(self, n, v, e):
+        res = numpy.zeros(self.NUMBER_OF_POL_PARAM)
+        th = (1 - numpy.dot(n, v)) * 2
+        csphi = numpy.dot(v, self.lp.direction)
+        ac = self._gamma_ac()
+        koef = 2 * (1 + csphi) * self.lp.photonenergy / e - th
+        gamma = (2 * ac + numpy.sqrt(4 * ac * ac + koef)) / koef
+        gamma2 = gamma * gamma
+        g_e = self.eb.gamma
+        m11 = self.total_flux * e * 3.0 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
+            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
+            / (1 + gamma2 * th + 4 * ac * g_e) ** 2 / (1 + 2 * gamma * ac) \
+            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+        mlt = (1 - gamma2 * th) / (1 + gamma2 * th)
+        m12 = m11 * mlt
+        m22 = m12 * mlt
+        # polarization rotation angle
+        vn = numpy.dot(v, n)
+        norm = numpy.sqrt((1 - vn * vn) * (1 - n[0] * n[0]))
+        if norm != 0:
+            cs = (v[0] - n[0] * vn) / norm
+            sn = (n[1] * v[2] - n[2] * v[1]) / norm
+        else:
+            cs, sn = 1.0, 0.0
+        cs2 = 2 * cs * cs - 1
+        sn2 = 2 * sn * cs
+        cs2cs2 = cs2 * cs2
+        sn2sn2 = sn2 * sn2
+        cs2sn2 = sn2 * cs2
+        pol = self.lp.get_polarization()
+        res[0] = (m11 + m22 - (cs2 * pol[2] + sn2 * pol[0]) * (m11 - m22)) / 2
+        res[3] = (cs2 * (m22 - m11) + pol[2] * (cs2cs2 * (m11 + m22) + 2 * sn2sn2 * m12)
+                  + pol[0] * cs2sn2 * (m11 + m22 - 2 * m12)) / 2
+        res[1] = (sn2 * (m22 - m11) + pol[0] * (sn2sn2 * (m11 + m22) + 2 * cs2cs2 * m12)
+                  + pol[2] * cs2sn2 * (m11 + m22 - 2 * m12)) / 2
+        res[2] = pol[1] * m12
+        for i in range(self.NUMBER_OF_POL_PARAM):
+            if not numpy.isfinite(res[i]) or not numpy.isfinite(res[0]) or res[0] <= 0:
+                res[i] = 0.0
+        return res
+
+    def direction_frequency_polarization(self, n, v, e):
+        if self.e_spread:
+            if self.is_monte_carlo:
+                return self.direction_frequency_polarization_spread_monte_carlo(n, v, e)
+            return self.direction_frequency_polarization_spread_integral(n, v, e)
+        return self.direction_frequency_polarization_no_spread(n, v, e)
+
+    def direction_frequency_flux(self, n, v, e):
+        if self.e_spread:
+            if self.is_monte_carlo:
+                return self.direction_frequency_flux_spread_monte_carlo(n, v, e)
+            return self.direction_frequency_flux_spread_integral(n, v, e)
+        return self.direction_frequency_flux_no_spread(n, v, e)
+
+    # ------------------------------------------------------------------ #
+    # spread (deterministic nested Gauss-Legendre)                        #
+    # ------------------------------------------------------------------ #
+
+    def direction_frequency_flux_spread_integral(self, n, v0, e):
+        inner = AdaptiveLegendreGaussIntegrator(self.precision, 1e-15)
+
+        def outer(x):
+            def func(y):
+                v = numpy.array([x, y, numpy.sqrt(1 - x * x - y * y)])
+                u = self.direction_frequency_flux_no_spread(n, v, e) * self.eb.angle_y_distribution(y - v0[1])
+                return u if numpy.isfinite(u) else 0.0
+            try:
+                tmp = inner.integrate(self.MAXIMAL_NUMBER_OF_EVALUATIONS, func,
+                                      -self.INT_RANGE * self.eb.get_y_spread(),
+                                      self.INT_RANGE * self.eb.get_y_spread())
+            except MaxCountExceeded:
+                return 0.0
+            tmp *= self.eb.angle_x_distribution(x - v0[0])
+            return tmp if numpy.isfinite(tmp) else 0.0
+
+        integrator = AdaptiveLegendreGaussIntegrator(self.precision, 1e-15)
+        try:
+            res = integrator.integrate(self.MAXIMAL_NUMBER_OF_EVALUATIONS, outer,
+                                       -self.INT_RANGE * self.eb.get_x_spread(),
+                                       self.INT_RANGE * self.eb.get_x_spread())
+        except MaxCountExceeded:
+            return 0.0
+        return res if numpy.isfinite(res) else 0.0
+
+    def direction_frequency_polarization_spread_integral(self, n, v0, e):
+        res = numpy.zeros(self.NUMBER_OF_POL_PARAM)
+        for i in range(self.NUMBER_OF_POL_PARAM):
+            inner = AdaptiveLegendreGaussIntegrator(self.precision, 1e-15)
+
+            def outer(x, i=i):
+                def func(y):
+                    v = numpy.array([x, y, numpy.sqrt(1 - x * x - y * y)])
+                    u = self.direction_frequency_polarization_no_spread(n, v, e)[i] \
+                        * self.eb.angle_y_distribution(y - v0[1])
+                    return u if numpy.isfinite(u) else 0.0
+                try:
+                    tmp = inner.integrate(self.MAXIMAL_NUMBER_OF_EVALUATIONS, func,
+                                          -self.INT_RANGE * self.eb.get_y_spread(),
+                                          self.INT_RANGE * self.eb.get_y_spread())
+                except MaxCountExceeded:
+                    return 0.0
+                tmp *= self.eb.angle_x_distribution(x - v0[0])
+                return tmp if numpy.isfinite(tmp) else 0.0
+
+            integrator = AdaptiveLegendreGaussIntegrator(self.precision, 1e-15)
+            try:
+                res[i] = integrator.integrate(self.MAXIMAL_NUMBER_OF_EVALUATIONS, outer,
+                                              -self.INT_RANGE * self.eb.get_x_spread(),
+                                              self.INT_RANGE * self.eb.get_x_spread())
+            except MaxCountExceeded:
+                res[i] = 0.0
+        for i in range(self.NUMBER_OF_POL_PARAM):
+            if not numpy.isfinite(res[i]) or not numpy.isfinite(res[0]) or res[0] <= 0:
+                res[i] = 0.0
+        return res
+
+    # ------------------------------------------------------------------ #
+    # spread (Monte-Carlo importance sampling)                            #
+    # ------------------------------------------------------------------ #
+
+    def get_emittance_samples(self, np_points, threads=1):
+        it_number = max(1, round(np_points / threads))
+        total = it_number * threads
+        if self._emittance_samples is not None and self._emittance_samples_points == total:
+            return self._emittance_samples
+        u = _sobol_points(total, 2)
+        u = numpy.clip(u, 1e-12, 1 - 1e-12)
+        samples = self.SQRT2 * erfinv(2 * u - 1)
+        self._emittance_samples = samples
+        self._emittance_samples_points = total
+        return samples
+
+    def direction_frequency_flux_spread_monte_carlo(self, n, v0, e):
+        samples = self.get_emittance_samples(self.np_emittance, 1)
+        sigmax = self.eb.get_x_spread() / self.SQRT2
+        sigmay = self.eb.get_y_spread() / self.SQRT2
+        vx0, vy0 = v0[0], v0[1]
+        total = 0.0
+        for s in samples:
+            x = vx0 + sigmax * s[0]
+            y = vy0 + sigmay * s[1]
+            z = numpy.sqrt(1 - x * x - y * y)
+            tm = self.direction_frequency_flux_no_spread(n, numpy.array([x, y, z]), e)
+            if numpy.isfinite(tm):
+                total += tm
+        res = total / len(samples)
+        return res if numpy.isfinite(res) else 0.0
+
+    def direction_frequency_polarization_spread_monte_carlo(self, n, v0, e):
+        samples = self.get_emittance_samples(self.np_emittance, 1)
+        sigmax = self.eb.get_x_spread() / self.SQRT2
+        sigmay = self.eb.get_y_spread() / self.SQRT2
+        vx0, vy0 = v0[0], v0[1]
+        res = numpy.zeros(self.NUMBER_OF_POL_PARAM)
+        for i in range(self.NUMBER_OF_POL_PARAM):
+            total = 0.0
+            for s in samples:
+                x = vx0 + sigmax * s[0]
+                y = vy0 + sigmay * s[1]
+                z = numpy.sqrt(1 - x * x - y * y)
+                tm = self.direction_frequency_polarization_no_spread(n, numpy.array([x, y, z]), e)[i]
+                if numpy.isfinite(tm):
+                    total += tm
+            res[i] = total / len(samples)
+        for i in range(self.NUMBER_OF_POL_PARAM):
+            if not numpy.isfinite(res[i]) or not numpy.isfinite(res[0]) or res[0] <= 0:
+                res[i] = 0.0
+        return res
+
+    # ------------------------------------------------------------------ #
+    # spectral brilliance                                                 #
+    # ------------------------------------------------------------------ #
+
+    def _semiwidth(self, n):
+        lp = self.lp
+        return self.INT_RANGE * lp.length * lp.get_width(0) \
+            / numpy.sqrt(lp.length ** 2 * (n[0] ** 2 + n[1] ** 2)
+                         + lp.get_width2(0) * n[2] ** 2) / 2
+
+    def _integrate_volume(self, r0, n):
+        integrator = AdaptiveLegendreGaussIntegrator(self.precision, 1e-15)
+        semiwidth = self._semiwidth(n)
+        norm = numpy.linalg.norm(r0)
+
+        def func(x):
+            r = r0 + n * x
+            return self.volume_flux(r[0], r[1], r[2])
+
+        try:
+            u = integrator.integrate(self.MAXIMAL_NUMBER_OF_EVALUATIONS, func,
+                                     norm - semiwidth, norm + semiwidth)
+        except MaxCountExceeded:
+            return 0.0
+        return u if numpy.isfinite(u) else 0.0
+
+    def direction_frequency_brilliance_no_spread(self, r0, n, v, e):
+        u = self._integrate_volume(r0, n)
+        return u * self.direction_frequency_flux_no_spread(n, v, e)
+
+    def direction_frequency_brilliance_polarization_no_spread(self, r0, n, v, e):
+        mlt = self._integrate_volume(r0, n)
+        pol = self.direction_frequency_polarization_no_spread(n, v, e)
+        return mlt * pol
+
+    def direction_frequency_brilliance_spread(self, r0, n, v, e):
+        u = self._integrate_volume(r0, n)
+        f = self.direction_frequency_flux_spread_monte_carlo(n, v, e) if self.is_monte_carlo \
+            else self.direction_frequency_flux_spread_integral(n, v, e)
+        return u * f
+
+    def direction_frequency_brilliance_polarization_spread(self, r0, n, v, e):
+        mlt = self._integrate_volume(r0, n)
+        pol = self.direction_frequency_polarization_spread_monte_carlo(n, v, e) if self.is_monte_carlo \
+            else self.direction_frequency_polarization_spread_integral(n, v, e)
+        return mlt * pol
+
+    def direction_frequency_brilliance(self, r0, n, v, e):
+        if self.e_spread:
+            return self.direction_frequency_brilliance_spread(r0, n, v, e)
+        return self.direction_frequency_brilliance_no_spread(r0, n, v, e)
+
+    # ------------------------------------------------------------------ #
+    # volume-weighted (used by ray generation)                            #
+    # ------------------------------------------------------------------ #
+
+    def direction_frequency_volume_flux_no_spread(self, r, n, v, e):
+        return self.direction_frequency_flux_no_spread(n, v, e) * self.volume_flux(r[0], r[1], r[2])
+
+    def direction_frequency_volume_polarization_no_spread(self, r, n, v, e):
+        stocks = self.direction_frequency_polarization_no_spread(n, v, e)
+        vflux = self.volume_flux(r[0], r[1], r[2])
+        return stocks * vflux
+
+    # ------------------------------------------------------------------ #
+    # transforms / polarization                                          #
+    # ------------------------------------------------------------------ #
+
+    def get_transform(self, n, n0):
+        I = numpy.eye(3)
+        inner_product = numpy.dot(n, n0)
+        nn0 = numpy.outer(n, n0)
+        n0n = numpy.outer(n0, n)
+        nn = numpy.outer(n, n)
+        n0n0 = numpy.outer(n0, n0)
+        D = ((nn0 + n0n) * inner_product - (nn + n0n0)) / (inner_product * inner_product - 1.0)
+        A = (nn0 - n0n) + I * inner_product
+        return (I - D) * (1 - inner_product) + A
+
+    def get_polarization(self, ksi_vector):
+        ksi_vector = numpy.asarray(ksi_vector, dtype=float)
+        pol = numpy.zeros(4)
+        phase1 = numpy.exp(1j * self._rng.random() * 2 * numpy.pi)
+        phase2 = numpy.exp(1j * self._rng.random() * 2 * numpy.pi)
+        p = numpy.sqrt(ksi_vector[0] ** 2 + ksi_vector[1] ** 2 + ksi_vector[2] ** 2)
+        p = min(p, 1.0)
+        if ksi_vector[0] == -p:
+            pol[0] = numpy.sqrt((1 - ksi_vector[0]) / 2)
+            pol[1] = numpy.sqrt((1 + ksi_vector[0]) / 2)
+            pol[2] = self._rng.random() * 2 * numpy.pi
+            pol[3] = self._rng.random() * 2 * numpy.pi
+        else:
+            k1 = numpy.sqrt(1 - p)
+            k2 = numpy.sqrt(1 + p)
+            coef = numpy.sqrt((p + ksi_vector[0]) / p) / 2
+            ksiD = complex(ksi_vector[1], ksi_vector[2])
+            e1 = (phase1 * k1 + phase2 * ksiD * k2 / (p + ksi_vector[0])) * coef
+            e2 = (phase2 * k2 - phase1 * numpy.conj(ksiD) * k1 / (p + ksi_vector[0])) * coef
+            pol[0] = abs(e1)
+            pol[1] = abs(e2)
+            pol[2] = numpy.angle(e1)
+            pol[3] = numpy.angle(e2)
+        return pol
+
+    # ------------------------------------------------------------------ #
+    # ray generation                                                      #
+    # ------------------------------------------------------------------ #
+
+    def get_ray(self):
+        """Returns one 18-element ray in SI units (positions in m, col 11 energy
+        in J). The SHADOW unit conversion is done by the light source."""
+        ray = numpy.zeros(self.NUMBER_OF_COLUMNS)
+        n = numpy.array([0.0, 0.0, 1.0])
+        r = numpy.array([0.0, 0.0, 0.0])
+        n0 = numpy.array([0.0, 1.0, 0.0])
+        MULT = 2.0
+        eb, lp = self.eb, self.lp
+
+        e_max = self.direction_energy(n, n)
+        factor = 32 * MULT ** 3 * max(eb.get_x_width(0.0), lp.get_width(0.0)) \
+            * max(eb.get_y_width(0.0), lp.get_width(0.0)) \
+            * max(eb.length, lp.length) * self.ray_x_angle_range * self.ray_y_angle_range \
+            * (self.max_energy - self.min_energy)
+        prob0 = self.direction_frequency_volume_polarization_no_spread(r, n, numpy.array([0.0, 0.0, 1.0]), e_max)[0] / e_max
+        if self.e_spread:
+            prob0 *= eb.angle_distribution(0, 0)
+            factor *= 4 * MULT ** 2 * eb.get_x_spread() * eb.get_y_spread()
+        if not (prob0 > 0):
+            return ray
+
+        total = 0.0
+        lcn = 0
+        while True:
+            ray[0] = MULT * (2 * self._rng.random() - 1.0) * max(eb.get_x_width(0.0), lp.get_width(0.0))
+            ray[2] = MULT * (2 * self._rng.random() - 1.0) * max(eb.get_y_width(0.0), lp.get_width(0.0))
+            ray[1] = MULT * (2 * self._rng.random() - 1.0) * max(eb.length, lp.length)
+            r[0], r[1], r[2] = ray[0], ray[2], ray[1]
+            ray[3] = self.ray_x_angle_range * (2 * self._rng.random() - 1.0)
+            ray[5] = self.ray_y_angle_range * (2 * self._rng.random() - 1.0)
+            n[0], n[1], n[2] = ray[3], ray[5], 1.0
+            n = n / numpy.linalg.norm(n)
+            ray[3], ray[5], ray[4] = n[0], n[1], n[2]
+            ray[10] = self._rng.random() * (self.max_energy - self.min_energy) + self.min_energy
+            if self.e_spread:
+                thetax = MULT * eb.get_x_spread() * (2 * self._rng.random() - 1)
+                thetay = MULT * eb.get_y_spread() * (2 * self._rng.random() - 1)
+                v = numpy.array([thetax, thetay, numpy.sqrt(1 - thetax * thetax - thetay * thetay)])
+                if self.ksi is None:
+                    pol_param = self.direction_frequency_volume_polarization_no_spread(r, n, v, ray[10])
+                else:
+                    pol_param = numpy.array([
+                        self.direction_frequency_volume_flux_no_spread(r, n, v, ray[10]),
+                        self.ksi[0], self.ksi[1], self.ksi[2]])
+                prob = pol_param[0] * eb.angle_distribution(thetax, thetay) / ray[10]
+            else:
+                if self.ksi is None:
+                    pol_param = self.direction_frequency_volume_polarization_no_spread(r, n, numpy.array([0.0, 0.0, 1.0]), ray[10])
+                else:
+                    pol_param = numpy.array([
+                        self.direction_frequency_volume_flux_no_spread(r, n, numpy.array([0.0, 0.0, 1.0]), ray[10]),
+                        self.ksi[0], self.ksi[1], self.ksi[2]])
+                prob = pol_param[0] / ray[10]
+            if numpy.isfinite(prob):
+                total += prob
+            lcn += 1
+            if prob / prob0 >= self._rng.random() and numpy.isfinite(prob):
+                break
+
+        n = numpy.array([ray[3], ray[4], ray[5]])
+        T = self.get_transform(n, n0)
+        if self.ksi is not None:
+            pol = self.get_polarization(self.ksi)
+        else:
+            pol = self.get_polarization([pol_param[1] / pol_param[0],
+                                         pol_param[2] / pol_param[0],
+                                         pol_param[3] / pol_param[0]])
+        As = T @ numpy.array([1.0, 0.0, 0.0]) * pol[0]
+        ray[6], ray[7], ray[8] = As[0], As[1], As[2]
+        As = T @ numpy.array([0.0, 0.0, 1.0]) * pol[1]
+        ray[15], ray[16], ray[17] = As[0], As[1], As[2]
+        ray[9] = 1.0
+        ray[13] = pol[2]
+        ray[14] = pol[3]
+        self.partial_flux += total * factor
+        self.montecarlo_counter += lcn
+        return ray
+
+    # ------------------------------------------------------------------ #
+    # vectorized bulk ray generation                                      #
+    # ------------------------------------------------------------------ #
+
+    def _direction_frequency_flux_no_spread_vec(self, n, v, e):
+        """Vectorized no-spread flux. ``n`` and ``v`` are (N,3), ``e`` is (N,)."""
+        th2 = (1.0 - numpy.sum(n * v, axis=1)) * 2.0
+        csphi = numpy.sum(v * self.lp.direction, axis=1)
+        ac = self._gamma_ac()
+        koef = 2.0 * (1.0 + csphi) * self.lp.photonenergy / e - th2
+        gamma = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
+        gamma2 = gamma * gamma
+        g_e = self.eb.gamma
+        res = self.total_flux * e * 1.5 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
+            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
+            / (1.0 + gamma2 * th2 + 4.0 * ac * g_e) ** 2 \
+            / (1.0 + 2.0 * gamma * ac) \
+            * (1.0 + ((1.0 - gamma2 * th2) / (1.0 + gamma2 * th2)) ** 2) \
+            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+        return numpy.where(numpy.isfinite(res), res, 0.0)
+
+    def _direction_frequency_polarization_no_spread_vec(self, n, v, e):
+        """Vectorized no-spread Stokes parameters. Returns an (N, 4) array."""
+        th = (1.0 - numpy.sum(n * v, axis=1)) * 2.0
+        csphi = numpy.sum(v * self.lp.direction, axis=1)
+        ac = self._gamma_ac()
+        koef = 2.0 * (1.0 + csphi) * self.lp.photonenergy / e - th
+        gamma = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
+        gamma2 = gamma * gamma
+        g_e = self.eb.gamma
+        m11 = self.total_flux * e * 3.0 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
+            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
+            / (1.0 + gamma2 * th + 4.0 * ac * g_e) ** 2 / (1.0 + 2.0 * gamma * ac) \
+            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+        mlt = (1.0 - gamma2 * th) / (1.0 + gamma2 * th)
+        m12 = m11 * mlt
+        m22 = m12 * mlt
+        vn = numpy.sum(v * n, axis=1)
+        norm = numpy.sqrt((1.0 - vn * vn) * (1.0 - n[:, 0] * n[:, 0]))
+        nz = norm != 0.0
+        cs = numpy.where(nz, (v[:, 0] - n[:, 0] * vn) / numpy.where(nz, norm, 1.0), 1.0)
+        sn = numpy.where(nz, (n[:, 1] * v[:, 2] - n[:, 2] * v[:, 1]) / numpy.where(nz, norm, 1.0), 0.0)
+        cs2 = 2.0 * cs * cs - 1.0
+        sn2 = 2.0 * sn * cs
+        cs2cs2 = cs2 * cs2
+        sn2sn2 = sn2 * sn2
+        cs2sn2 = sn2 * cs2
+        pol = self.lp.get_polarization()
+        res = numpy.empty((e.shape[0], self.NUMBER_OF_POL_PARAM))
+        res[:, 0] = (m11 + m22 - (cs2 * pol[2] + sn2 * pol[0]) * (m11 - m22)) / 2.0
+        res[:, 3] = (cs2 * (m22 - m11) + pol[2] * (cs2cs2 * (m11 + m22) + 2.0 * sn2sn2 * m12)
+                     + pol[0] * cs2sn2 * (m11 + m22 - 2.0 * m12)) / 2.0
+        res[:, 1] = (sn2 * (m22 - m11) + pol[0] * (sn2sn2 * (m11 + m22) + 2.0 * cs2cs2 * m12)
+                     + pol[2] * cs2sn2 * (m11 + m22 - 2.0 * m12)) / 2.0
+        res[:, 2] = pol[1] * m12
+        bad = ~numpy.isfinite(res).all(axis=1) | (res[:, 0] <= 0.0)
+        res[bad, :] = 0.0
+        return res
+
+    def get_rays(self, nrays):
+        """Return an ``(nrays, 18)`` array of rays in SI units.
+
+        This is a vectorized rejection sampler producing the *same statistical
+        distribution* as repeated calls to :meth:`get_ray`, but many times
+        faster. The 18-column layout and the ``partial_flux`` /
+        ``montecarlo_counter`` accumulation match :meth:`get_ray`.
+        """
+        nrays = int(nrays)
+        out = numpy.zeros((nrays, self.NUMBER_OF_COLUMNS))
+        if nrays <= 0:
+            return out
+        MULT = 2.0
+        eb, lp = self.eb, self.lp
+        n0 = numpy.array([0.0, 1.0, 0.0])
+        n_axis = numpy.array([0.0, 0.0, 1.0])
+        v_axis = numpy.array([0.0, 0.0, 1.0])
+
+        e_max = self.direction_energy(n_axis, n_axis)
+        factor = 32 * MULT ** 3 * max(eb.get_x_width(0.0), lp.get_width(0.0)) \
+            * max(eb.get_y_width(0.0), lp.get_width(0.0)) \
+            * max(eb.length, lp.length) * self.ray_x_angle_range * self.ray_y_angle_range \
+            * (self.max_energy - self.min_energy)
+        prob0 = self.direction_frequency_volume_polarization_no_spread(
+            numpy.zeros(3), n_axis, v_axis, e_max)[0] / e_max
+        if self.e_spread:
+            prob0 *= eb.angle_distribution(0.0, 0.0)
+            factor *= 4 * MULT ** 2 * eb.get_x_spread() * eb.get_y_spread()
+        if not (prob0 > 0):
+            return out
+
+        wx = max(eb.get_x_width(0.0), lp.get_width(0.0))
+        wy = max(eb.get_y_width(0.0), lp.get_width(0.0))
+        wz = max(eb.length, lp.length)
+        rng = self._rng
+
+        total_sum = 0.0
+        total_iter = 0
+        filled = 0
+        while filled < nrays:
+            batch = nrays
+            x = MULT * (2 * rng.random(batch) - 1) * wx
+            y = MULT * (2 * rng.random(batch) - 1) * wy
+            z = MULT * (2 * rng.random(batch) - 1) * wz
+            ax = self.ray_x_angle_range * (2 * rng.random(batch) - 1)
+            ay = self.ray_y_angle_range * (2 * rng.random(batch) - 1)
+            en = rng.random(batch) * (self.max_energy - self.min_energy) + self.min_energy
+
+            n_phys = numpy.stack([ax, ay, numpy.ones(batch)], axis=1)
+            n_phys /= numpy.linalg.norm(n_phys, axis=1, keepdims=True)
+
+            if self.e_spread:
+                thetax = MULT * eb.get_x_spread() * (2 * rng.random(batch) - 1)
+                thetay = MULT * eb.get_y_spread() * (2 * rng.random(batch) - 1)
+                v = numpy.stack([thetax, thetay, numpy.sqrt(1 - thetax ** 2 - thetay ** 2)], axis=1)
+            else:
+                thetax = numpy.zeros(batch)
+                thetay = numpy.zeros(batch)
+                v = numpy.tile(v_axis, (batch, 1))
+
+            r = numpy.stack([x, y, z], axis=1)
+            vflux = self.volume_flux(r[:, 0], r[:, 1], r[:, 2])
+            if self.ksi is None:
+                pol0 = self._direction_frequency_polarization_no_spread_vec(n_phys, v, en)[:, 0] * vflux
+            else:
+                pol0 = self._direction_frequency_flux_no_spread_vec(n_phys, v, en) * vflux
+
+            if self.e_spread:
+                prob = pol0 * eb.angle_distribution(thetax, thetay) / en
+            else:
+                prob = pol0 / en
+
+            finite = numpy.isfinite(prob)
+            total_sum += float(prob[finite].sum())
+            total_iter += batch
+            accept = finite & (prob / prob0 >= rng.random(batch))
+            inds = numpy.nonzero(accept)[0]
+            take = inds[:nrays - filled]
+
+            for k in take:
+                rk = r[k]
+                nk = n_phys[k]
+                vk = v[k]
+                ek = en[k]
+                if self.ksi is None:
+                    pol_param = self.direction_frequency_volume_polarization_no_spread(rk, nk, vk, ek)
+                else:
+                    pol_param = numpy.array([
+                        self.direction_frequency_volume_flux_no_spread(rk, nk, vk, ek),
+                        self.ksi[0], self.ksi[1], self.ksi[2]])
+                n_new = numpy.array([nk[0], nk[2], nk[1]])
+                T = self.get_transform(n_new, n0)
+                if self.ksi is not None:
+                    pol = self.get_polarization(self.ksi)
+                else:
+                    pol = self.get_polarization([pol_param[1] / pol_param[0],
+                                                 pol_param[2] / pol_param[0],
+                                                 pol_param[3] / pol_param[0]])
+                As = T @ numpy.array([1.0, 0.0, 0.0]) * pol[0]
+                out[filled, 0] = x[k]
+                out[filled, 1] = z[k]
+                out[filled, 2] = y[k]
+                out[filled, 3] = nk[0]
+                out[filled, 4] = nk[2]
+                out[filled, 5] = nk[1]
+                out[filled, 6] = As[0]
+                out[filled, 7] = As[1]
+                out[filled, 8] = As[2]
+                out[filled, 9] = 1.0
+                out[filled, 10] = ek
+                As2 = T @ numpy.array([0.0, 0.0, 1.0]) * pol[1]
+                out[filled, 13] = pol[2]
+                out[filled, 14] = pol[3]
+                out[filled, 15] = As2[0]
+                out[filled, 16] = As2[1]
+                out[filled, 17] = As2[2]
+                filled += 1
+
+        self.partial_flux += total_sum * factor
+        self.montecarlo_counter += total_iter
+        return out
+
+    # ------------------------------------------------------------------ #
+    # setters / getters                                                   #
+    # ------------------------------------------------------------------ #
+
+    def set_ray_ranges(self, x_angle, y_angle, min_en, max_en):
+        self.ray_x_angle_range = x_angle
+        self.ray_y_angle_range = y_angle
+        self.min_energy = min_en
+        self.max_energy = max_en
+
+    def set_polarization(self, ksi):
+        self.ksi = ksi
+
+    def set_e_spread(self, value):
+        self.e_spread = value
+
+    def set_is_monte_carlo(self, value):
+        self.is_monte_carlo = value
+
+    def set_is_compton(self, value):
+        self.is_compton = value
+
+    def set_precision(self, value):
+        self.precision = value
+
+    def set_np_geometric_factor(self, value):
+        self.np_geometric_factor = value
+
+    def set_np_emittance(self, value):
+        self.np_emittance = value
+
+    def set_thread_number(self, value):
+        self.thread_number = value
+
+    def set_seed(self, value):
+        self._rng = numpy.random.default_rng(value)
+
+    def get_seed(self):
+        return None  # seed is not stored; kept for API symmetry
+
+    def get_total_flux(self):
+        return self.total_flux
+
+    def get_geometric_factor(self):
+        return self.geometric_factor
+
+    def get_partial_flux(self):
+        return self.partial_flux
+
+    def get_monte_carlo_counter(self):
+        return self.montecarlo_counter if self.montecarlo_counter != 0 else 1
