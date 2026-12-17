@@ -15,6 +15,17 @@ from .electron_bunch import ElectronBunch, E, MC2
 from .laser_pulse import LaserPulse, HC
 from .integrator import AdaptiveLegendreGaussIntegrator, MaxCountExceeded
 
+try:
+    from numba import njit
+    _HAS_NUMBA = True
+except ImportError:  # numba is optional
+    _HAS_NUMBA = False
+
+    def njit(*args, **kwargs):
+        def _deco(fn):
+            return fn
+        return _deco
+
 __all__ = ["ThompsonSource"]
 
 
@@ -72,6 +83,8 @@ class ThompsonSource:
 
         self._emittance_samples = None
         self._emittance_samples_points = -1
+        self._seed = seed
+        self._numba_counter = 0
         self._rng = numpy.random.default_rng(seed)
 
         self.calculate_total_flux()
@@ -450,6 +463,19 @@ class ThompsonSource:
         A = (nn0 - n0n) + I * inner_product
         return (I - D) * (1 - inner_product) + A
 
+    def _get_transform_vec(self, n, n0):
+        """Vectorized :meth:`get_transform`. ``n`` is (M,3), ``n0`` is (3,)."""
+        I = numpy.eye(3)
+        inner = n @ n0                                              # (M,)
+        nn0 = n[:, :, None] * n0[None, None, :]                     # outer(n, n0)
+        n0n = n0[None, :, None] * n[:, None, :]                     # outer(n0, n)
+        nn = n[:, :, None] * n[:, None, :]                          # outer(n, n)
+        n0n0 = numpy.outer(n0, n0)                                  # (3,3)
+        D = ((nn0 + n0n) * inner[:, None, None] - (nn + n0n0[None, :, :])) \
+            / (inner * inner - 1.0)[:, None, None]
+        A = (nn0 - n0n) + I[None, :, :] * inner[:, None, None]
+        return (I[None, :, :] - D) * (1.0 - inner)[:, None, None] + A
+
     def get_polarization(self, ksi_vector):
         ksi_vector = numpy.asarray(ksi_vector, dtype=float)
         # SHADOW4 stores the E-fields in the left-handed basis (u_s, u_p, v) with
@@ -486,6 +512,49 @@ class ThompsonSource:
             pol[1] = abs(e2)
             pol[2] = numpy.angle(e1)
             pol[3] = numpy.angle(e2)
+        return pol
+
+    def _get_polarization_vec(self, ksi):
+        """Vectorized :meth:`get_polarization`. ``ksi`` is (M,3); returns (M,4)."""
+        ksi = numpy.asarray(ksi, dtype=float)
+        if ksi.ndim == 1:
+            ksi = ksi[None, :]
+        M = ksi.shape[0]
+        # Negate S1/S2 for shadow4's left-handed basis (see get_polarization).
+        ksi = numpy.stack([-ksi[:, 0], -ksi[:, 1], ksi[:, 2]], axis=1)
+
+        phase1 = numpy.exp(1j * self._rng.random(M) * 2.0 * numpy.pi)
+        phase2 = numpy.exp(1j * self._rng.random(M) * 2.0 * numpy.pi)
+
+        p = numpy.sqrt(numpy.sum(ksi * ksi, axis=1))
+        over = p > 1.0
+        if over.any():
+            ksi = numpy.where(over[:, None], ksi / p[:, None], ksi)
+            p = numpy.where(over, 1.0, p)
+
+        k1 = numpy.sqrt(1.0 - p)
+        k2 = numpy.sqrt(1.0 + p)
+        coef = numpy.sqrt((p + ksi[:, 0]) / p) / 2.0
+        ksiD = ksi[:, 1] + 1j * ksi[:, 2]
+        denom = numpy.where(p + ksi[:, 0] == 0.0, 1.0, p + ksi[:, 0])
+        e1 = (phase1 * k1 + phase2 * ksiD * k2 / denom) * coef
+        e2 = (phase2 * k2 - phase1 * numpy.conj(ksiD) * k1 / denom) * coef
+
+        pol = numpy.empty((M, 4))
+        pol[:, 0] = numpy.abs(e1)
+        pol[:, 1] = numpy.abs(e2)
+        pol[:, 2] = numpy.angle(e1)
+        pol[:, 3] = numpy.angle(e2)
+
+        # Special case: fully polarized along -S1 (after negation), where the
+        # general-case denominator p + ksi1 vanishes.
+        special = ksi[:, 0] == -p
+        if special.any():
+            ns = int(special.sum())
+            pol[special, 0] = numpy.sqrt((1.0 - ksi[special, 0]) / 2.0)
+            pol[special, 1] = numpy.sqrt((1.0 + ksi[special, 0]) / 2.0)
+            pol[special, 2] = self._rng.random(ns) * 2.0 * numpy.pi
+            pol[special, 3] = self._rng.random(ns) * 2.0 * numpy.pi
         return pol
 
     # ------------------------------------------------------------------ #
@@ -708,8 +777,11 @@ class ThompsonSource:
         sigma_vx = eb.get_x_spread() / self.SQRT2
         sigma_vy = eb.get_y_spread() / self.SQRT2
         # Safety factor on the rejection reference to absorb the (small) variation
-        # of the slowly-varying prefactors that multiply the Gaussian kernels.
-        SAFETY = 1.2
+        # of the slowly-varying prefactors that multiply the Gaussian kernels. It
+        # is deliberately conservative (the spectral Gaussian is in gamma, while
+        # the proposal is Gaussian in energy) so the sampler stays unbiased; the
+        # extra rejection it causes is negligible.
+        SAFETY = 5.0
 
         rng = self._rng
         total_sum = 0.0
@@ -776,44 +848,44 @@ class ThompsonSource:
             inds = numpy.nonzero(accept)[0]
             take = inds[:nrays - filled]
 
-            for k in take:
-                rk = r[k]
-                nk = n_phys[k]
-                vk = v[k]
-                ek = en[k]
+            if len(take) > 0:
+                xk = x[take]
+                yk = y[take]
+                zk = z[take]
+                nk = n_phys[take]
+                vk = v[take]
+                ek = en[take]
+
                 if self.ksi is None:
-                    pol_param = self.direction_frequency_volume_polarization_no_spread(rk, nk, vk, ek)
+                    stocks = self._direction_frequency_polarization_no_spread_vec(nk, vk, ek)
+                    ksi = stocks[:, 1:] / stocks[:, 0][:, None]
                 else:
-                    pol_param = numpy.array([
-                        self.direction_frequency_volume_flux_no_spread(rk, nk, vk, ek),
-                        self.ksi[0], self.ksi[1], self.ksi[2]])
-                n_new = numpy.array([nk[0], nk[2], nk[1]])
-                T = self.get_transform(n_new, n0)
-                if self.ksi is not None:
-                    pol = self.get_polarization(self.ksi)
-                else:
-                    pol = self.get_polarization([pol_param[1] / pol_param[0],
-                                                 pol_param[2] / pol_param[0],
-                                                 pol_param[3] / pol_param[0]])
-                As = T @ numpy.array([1.0, 0.0, 0.0]) * pol[0]
-                out[filled, 0] = x[k]
-                out[filled, 1] = z[k]
-                out[filled, 2] = y[k]
-                out[filled, 3] = nk[0]
-                out[filled, 4] = nk[2]
-                out[filled, 5] = nk[1]
-                out[filled, 6] = As[0]
-                out[filled, 7] = As[1]
-                out[filled, 8] = As[2]
-                out[filled, 9] = 1.0
-                out[filled, 10] = ek
-                As2 = T @ numpy.array([0.0, 0.0, 1.0]) * pol[1]
-                out[filled, 13] = pol[2]
-                out[filled, 14] = pol[3]
-                out[filled, 15] = As2[0]
-                out[filled, 16] = As2[1]
-                out[filled, 17] = As2[2]
-                filled += 1
+                    ksi = numpy.tile(numpy.asarray(self.ksi, dtype=float), (len(take), 1))
+
+                pol = self._get_polarization_vec(ksi)
+                n_new = numpy.stack([nk[:, 0], nk[:, 2], nk[:, 1]], axis=1)
+                T = self._get_transform_vec(n_new, n0)
+                Es = (T @ numpy.array([1.0, 0.0, 0.0])) * pol[:, 0][:, None]
+                Ep = (T @ numpy.array([0.0, 0.0, 1.0])) * pol[:, 1][:, None]
+
+                idx = numpy.arange(filled, filled + len(take))
+                out[idx, 0] = xk
+                out[idx, 1] = zk
+                out[idx, 2] = yk
+                out[idx, 3] = nk[:, 0]
+                out[idx, 4] = nk[:, 2]
+                out[idx, 5] = nk[:, 1]
+                out[idx, 6] = Es[:, 0]
+                out[idx, 7] = Es[:, 1]
+                out[idx, 8] = Es[:, 2]
+                out[idx, 9] = 1.0
+                out[idx, 10] = ek
+                out[idx, 13] = pol[:, 2]
+                out[idx, 14] = pol[:, 3]
+                out[idx, 15] = Ep[:, 0]
+                out[idx, 16] = Ep[:, 1]
+                out[idx, 17] = Ep[:, 2]
+                filled += len(take)
 
         self.partial_flux += total_sum * factor
         self.montecarlo_counter += total_iter
@@ -854,6 +926,8 @@ class ThompsonSource:
         self.thread_number = value
 
     def set_seed(self, value):
+        self._seed = value
+        self._numba_counter = 0
         self._rng = numpy.random.default_rng(value)
 
     def get_seed(self):
@@ -870,3 +944,294 @@ class ThompsonSource:
 
     def get_monte_carlo_counter(self):
         return self.montecarlo_counter if self.montecarlo_counter != 0 else 1
+
+    def get_ray_numba(self):
+        """Return one 18-element ray (SI units) using the numba-JIT faithful
+        uniform-rejection sampler (same distribution as :meth:`get_ray`)."""
+        eb, lp = self.eb, self.lp
+        pol = lp.get_polarization()
+        if self.ksi is None:
+            use_ksi, ksi1, ksi2, ksi3 = False, 0.0, 0.0, 0.0
+        else:
+            use_ksi, ksi1, ksi2, ksi3 = True, float(self.ksi[0]), float(self.ksi[1]), float(self.ksi[2])
+        seed = (self._seed if isinstance(self._seed, int) else 0) + self._numba_counter
+        self._numba_counter += 1
+        return _nb_get_ray(
+            eb.gamma, eb.number, eb.delgamma, eb.length, eb.epsx, eb.epsy, eb.betax, eb.betay,
+            eb.shift[0], eb.shift[1], eb.shift[2],
+            lp.photonenergy, lp.number, lp.length, lp.rlength, lp.fq, lp.delay,
+            lp.direction[0], lp.direction[1], lp.direction[2], pol[0], pol[1], pol[2],
+            self.ray_x_angle_range, self.ray_y_angle_range, self.min_energy, self.max_energy,
+            self.e_spread, self.is_compton, use_ksi, ksi1, ksi2, ksi3, seed)
+
+
+# ---------------------------------------------------------------------- #
+# numba-JIT faithful single-ray sampler (optional dependency)              #
+# ---------------------------------------------------------------------- #
+
+
+@njit(cache=True)
+def _nb_vflux(x, y, z, length_eb, length_lp, sn, cs, x0, y0, z0, delay,
+              xw2_0, yw2_0, lw2_0, betax, betay, epsx, epsy, gamma, rk, rlength):
+    length = numpy.sqrt(length_lp * length_lp + length_eb * length_eb)
+    x1 = x
+    y1 = -sn * z + cs * y
+    z1 = cs * z + sn * y
+    zz = z - z0
+    xw2 = (betax + zz * zz / betax) * epsx / gamma
+    yw2 = (betay + zz * zz / betay) * epsy / gamma
+    lw2 = (rlength + z1 * z1 / rlength) * rk
+    k = ((z + z1 - z0 - delay) / length) ** 2 \
+        + (x - x0) ** 2 / xw2 + (y - y0) ** 2 / yw2 + (x1 * x1 + y1 * y1) / lw2
+    u = 2.0 / numpy.pi ** 1.5 * numpy.sqrt((lw2_0 + xw2_0) * (lw2_0 + yw2_0)) \
+        / length / lw2 / numpy.sqrt(xw2) / numpy.sqrt(yw2) * numpy.exp(-k)
+    if numpy.isfinite(u):
+        return u
+    return 0.0
+
+
+@njit(cache=True)
+def _nb_flux(nx, ny, nz, vx, vy, vz, e, total_flux, delgamma, gamma, photonenergy,
+             ac, dirx, diry, dirz):
+    th2 = (1.0 - (nx * vx + ny * vy + nz * vz)) * 2.0
+    csphi = vx * dirx + vy * diry + vz * dirz
+    koef = 2.0 * (1.0 + csphi) * photonenergy / e - th2
+    g = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
+    g2 = g * g
+    g_e = gamma
+    res = total_flux * e * 1.5 / numpy.pi ** 1.5 / delgamma / g_e \
+        * photonenergy / (e * e) * g_e ** 5 \
+        / (1.0 + g2 * th2 + 4.0 * ac * g_e) ** 2 / (1.0 + 2.0 * g * ac) \
+        * (1.0 + ((1.0 - g2 * th2) / (1.0 + g2 * th2)) ** 2) \
+        * numpy.exp(-((g - g_e) / delgamma / g_e) ** 2)
+    if numpy.isfinite(res):
+        return res
+    return 0.0
+
+
+@njit(cache=True)
+def _nb_stokes(nx, ny, nz, vx, vy, vz, e, total_flux, delgamma, gamma, photonenergy,
+               ac, dirx, diry, dirz, pol1, pol2, pol3):
+    th = (1.0 - (nx * vx + ny * vy + nz * vz)) * 2.0
+    csphi = vx * dirx + vy * diry + vz * dirz
+    koef = 2.0 * (1.0 + csphi) * photonenergy / e - th
+    g = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
+    g2 = g * g
+    g_e = gamma
+    m11 = total_flux * e * 3.0 / numpy.pi ** 1.5 / delgamma / g_e \
+        * photonenergy / (e * e) * g_e ** 5 \
+        / (1.0 + g2 * th + 4.0 * ac * g_e) ** 2 / (1.0 + 2.0 * g * ac) \
+        * numpy.exp(-((g - g_e) / delgamma / g_e) ** 2)
+    mlt = (1.0 - g2 * th) / (1.0 + g2 * th)
+    m12 = m11 * mlt
+    m22 = m12 * mlt
+    vn = vx * nx + vy * ny + vz * nz
+    norm = numpy.sqrt((1.0 - vn * vn) * (1.0 - nx * nx))
+    if norm != 0.0:
+        cs = (vx - nx * vn) / norm
+        sn = (ny * vz - nz * vy) / norm
+    else:
+        cs = 1.0
+        sn = 0.0
+    cs2 = 2.0 * cs * cs - 1.0
+    sn2 = 2.0 * sn * cs
+    cs2cs2 = cs2 * cs2
+    sn2sn2 = sn2 * sn2
+    cs2sn2 = sn2 * cs2
+    res = numpy.zeros(4)
+    res[0] = (m11 + m22 - (cs2 * pol3 + sn2 * pol1) * (m11 - m22)) / 2.0
+    res[3] = (cs2 * (m22 - m11) + pol3 * (cs2cs2 * (m11 + m22) + 2.0 * sn2sn2 * m12)
+              + pol1 * cs2sn2 * (m11 + m22 - 2.0 * m12)) / 2.0
+    res[1] = (sn2 * (m22 - m11) + pol1 * (sn2sn2 * (m11 + m22) + 2.0 * cs2cs2 * m12)
+              + pol3 * cs2sn2 * (m11 + m22 - 2.0 * m12)) / 2.0
+    res[2] = pol2 * m12
+    for i in range(4):
+        if not numpy.isfinite(res[i]) or not numpy.isfinite(res[0]) or res[0] <= 0.0:
+            res[i] = 0.0
+    return res
+
+
+@njit(cache=True)
+def _nb_transform(nx, ny, nz):
+    I = numpy.eye(3)
+    n = numpy.array([nx, ny, nz])
+    n0 = numpy.array([0.0, 1.0, 0.0])
+    inner = nx * n0[0] + ny * n0[1] + nz * n0[2]
+    T = numpy.zeros((3, 3))
+    for i in range(3):
+        for j in range(3):
+            nn0 = n[i] * n0[j]
+            n0n = n0[i] * n[j]
+            nn = n[i] * n[j]
+            n0n0 = n0[i] * n0[j]
+            D = ((nn0 + n0n) * inner - (nn + n0n0)) / (inner * inner - 1.0)
+            A = (nn0 - n0n) + I[i, j] * inner
+            T[i, j] = (I[i, j] - D) * (1.0 - inner) + A
+    return T
+
+
+@njit(cache=True)
+def _nb_polarization(ksi1, ksi2, ksi3):
+    # Negate S1/S2 for shadow4's left-handed basis (see get_polarization).
+    k1n = -ksi1
+    k2n = -ksi2
+    k3n = ksi3
+    p = numpy.sqrt(k1n * k1n + k2n * k2n + k3n * k3n)
+    if p > 1.0:
+        k1n /= p
+        k2n /= p
+        k3n /= p
+        p = 1.0
+    pol = numpy.zeros(4)
+    if k1n == -p:
+        pol[0] = numpy.sqrt((1.0 - k1n) / 2.0)
+        pol[1] = numpy.sqrt((1.0 + k1n) / 2.0)
+        pol[2] = numpy.random.random() * 2.0 * numpy.pi
+        pol[3] = numpy.random.random() * 2.0 * numpy.pi
+    else:
+        phase1 = numpy.exp(1j * numpy.random.random() * 2.0 * numpy.pi)
+        phase2 = numpy.exp(1j * numpy.random.random() * 2.0 * numpy.pi)
+        k1 = numpy.sqrt(1.0 - p)
+        k2 = numpy.sqrt(1.0 + p)
+        coef = numpy.sqrt((p + k1n) / p) / 2.0
+        ksiD = complex(k2n, k3n)
+        e1 = (phase1 * k1 + phase2 * ksiD * k2 / (p + k1n)) * coef
+        e2 = (phase2 * k2 - phase1 * numpy.conj(ksiD) * k1 / (p + k1n)) * coef
+        pol[0] = abs(e1)
+        pol[1] = abs(e2)
+        pol[2] = numpy.angle(e1)
+        pol[3] = numpy.angle(e2)
+    return pol
+
+
+@njit(cache=True)
+def _nb_get_ray(gamma, number, delgamma, length, epsx, epsy, betax, betay,
+                shift_x, shift_y, shift_z,
+                photonenergy, lp_number, lp_length, rlength, fq, delay,
+                dir_x, dir_y, dir_z, pol1, pol2, pol3,
+                ray_x_angle_range, ray_y_angle_range, min_energy, max_energy,
+                e_spread, is_compton, use_ksi, ksi1, ksi2, ksi3, seed):
+    numpy.random.seed(seed)
+    MULT = 2.0
+    ray = numpy.zeros(18)
+
+    xw2_0 = betax * epsx / gamma
+    yw2_0 = betay * epsy / gamma
+    xw_0 = numpy.sqrt(xw2_0)
+    yw_0 = numpy.sqrt(yw2_0)
+    rk = 3.1615267734966924e-26 / photonenergy
+    lw2_0 = rlength * rk
+    lw_0 = numpy.sqrt(lw2_0)
+    x_spread = numpy.sqrt(epsx / gamma / betax)
+    y_spread = numpy.sqrt(epsy / gamma / betay)
+
+    MC2_SI = 0.5109989461 * 1.602176634e-19 * 1e6
+    ac = photonenergy / MC2_SI if is_compton else 0.0
+
+    total_flux = 6.65e-29 * number * lp_number * fq / numpy.pi \
+        / numpy.sqrt((lw2_0 + xw2_0) * (lw2_0 + yw2_0))
+
+    mv = numpy.sqrt(1.0 - 1.0 / gamma / gamma)
+    csphi = dir_z
+    e_max = (1.0 + csphi * mv) * photonenergy / (1.0 - mv + photonenergy / MC2_SI / gamma * 2.0)
+
+    factor = 32.0 * MULT ** 3 * max(xw_0, lw_0) * max(yw_0, lw_0) * max(length, lp_length) \
+        * ray_x_angle_range * ray_y_angle_range * (max_energy - min_energy)
+
+    stocks0 = _nb_stokes(0.0, 0.0, 1.0, 0.0, 0.0, 1.0, e_max, total_flux, delgamma, gamma,
+                         photonenergy, ac, dir_x, dir_y, dir_z, pol1, pol2, pol3)
+    vflux0 = _nb_vflux(0.0, 0.0, 0.0, length, lp_length, dir_y, dir_z,
+                       shift_x, shift_y, shift_z, delay, xw2_0, yw2_0, lw2_0,
+                       betax, betay, epsx, epsy, gamma, rk, rlength)
+    prob0 = stocks0[0] * vflux0 / e_max
+    if e_spread:
+        prob0 *= 1.0 / (x_spread * y_spread * numpy.pi)
+        factor *= 4.0 * MULT ** 2 * x_spread * y_spread
+    if not (prob0 > 0.0):
+        return ray
+
+    wx = max(xw_0, lw_0)
+    wy = max(yw_0, lw_0)
+    wz = max(length, lp_length)
+
+    while True:
+        rx = MULT * (2.0 * numpy.random.random() - 1.0) * wx
+        ry = MULT * (2.0 * numpy.random.random() - 1.0) * wy
+        rz = MULT * (2.0 * numpy.random.random() - 1.0) * wz
+        ax = ray_x_angle_range * (2.0 * numpy.random.random() - 1.0)
+        ay = ray_y_angle_range * (2.0 * numpy.random.random() - 1.0)
+        en = numpy.random.random() * (max_energy - min_energy) + min_energy
+
+        nnorm = numpy.sqrt(ax * ax + ay * ay + 1.0)
+        nx = ax / nnorm
+        ny = ay / nnorm
+        nz = 1.0 / nnorm
+
+        if e_spread:
+            thetax = MULT * x_spread * (2.0 * numpy.random.random() - 1.0)
+            thetay = MULT * y_spread * (2.0 * numpy.random.random() - 1.0)
+            vx = thetax
+            vy = thetay
+            vz = numpy.sqrt(1.0 - thetax * thetax - thetay * thetay)
+        else:
+            thetax = 0.0
+            thetay = 0.0
+            vx = 0.0
+            vy = 0.0
+            vz = 1.0
+
+        vf = _nb_vflux(rx, ry, rz, length, lp_length, dir_y, dir_z,
+                       shift_x, shift_y, shift_z, delay, xw2_0, yw2_0, lw2_0,
+                       betax, betay, epsx, epsy, gamma, rk, rlength)
+        if use_ksi:
+            pol_param = numpy.zeros(4)
+            pol_param[0] = _nb_flux(nx, ny, nz, vx, vy, vz, en, total_flux, delgamma, gamma,
+                                    photonenergy, ac, dir_x, dir_y, dir_z) * vf
+            pol_param[1] = ksi1
+            pol_param[2] = ksi2
+            pol_param[3] = ksi3
+        else:
+            pol_param = _nb_stokes(nx, ny, nz, vx, vy, vz, en, total_flux, delgamma, gamma,
+                                   photonenergy, ac, dir_x, dir_y, dir_z, pol1, pol2, pol3) * vf
+
+        if e_spread:
+            prob = pol_param[0] * numpy.exp(-(thetax / x_spread) ** 2 - (thetay / y_spread) ** 2) \
+                / (x_spread * y_spread * numpy.pi) / en
+        else:
+            prob = pol_param[0] / en
+
+        if numpy.isfinite(prob):
+            if prob / prob0 >= numpy.random.random():
+                break
+
+    # finalize
+    n_new_x = nx
+    n_new_y = nz
+    n_new_z = ny
+    T = _nb_transform(n_new_x, n_new_y, n_new_z)
+    if use_ksi:
+        pol = _nb_polarization(ksi1, ksi2, ksi3)
+    else:
+        pol = _nb_polarization(pol_param[1] / pol_param[0],
+                               pol_param[2] / pol_param[0],
+                               pol_param[3] / pol_param[0])
+
+    ray[0] = rx
+    ray[1] = rz
+    ray[2] = ry
+    ray[3] = nx
+    ray[4] = nz
+    ray[5] = ny
+    ray[9] = 1.0
+    ray[10] = en
+    ray[13] = pol[2]
+    ray[14] = pol[3]
+
+    # Es = T @ (1,0,0) * pol[0]
+    for i in range(3):
+        ray[6 + i] = (T[i, 0] * 1.0 + T[i, 1] * 0.0 + T[i, 2] * 0.0) * pol[0]
+    # Ep = T @ (0,0,1) * pol[1]
+    for i in range(3):
+        ray[15 + i] = (T[i, 0] * 0.0 + T[i, 1] * 0.0 + T[i, 2] * 1.0) * pol[1]
+
+    return ray

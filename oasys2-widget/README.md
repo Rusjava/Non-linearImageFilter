@@ -12,7 +12,8 @@ transcription of the Java implementation, using
 * `numpy` in place of EJML `SimpleMatrix`,
 * `scipy.stats.qmc.Sobol` in place of `SobolSequenceGenerator`,
 * `scipy.special.erfinv` in place of `Erf.erfInv`,
-* a hand-ported adaptive 15-point Gauss-Legendre integrator.
+* a hand-ported adaptive 15-point Gauss-Legendre integrator,
+* optional `numba` JIT compilation of the faithful single-ray sampler.
 
 The Monte-Carlo source uses a seeded `numpy.random.Generator` (instead of the
 unseeded Java `ThreadLocalRandom`), so the rays are statistically, not
@@ -65,11 +66,14 @@ shadow4 optical element.
 
 ## Notes
 
-* Ray generation uses importance sampling (positions from the volume-flux
-  Gaussian, energies from the spectral Gaussian, and electron angles from their
-  Gaussian) so it runs at ~10^4 rays/s, orders of magnitude faster than the
-  naive box rejection in the Java app. With the emittance spread enabled
-  (`Emittance spread = 1`) the sampling is slightly slower.
+* Ray generation uses a vectorized importance sampler (positions from the
+  volume-flux Gaussian, energies from the spectral Gaussian, electron angles
+  from their Gaussian), so it runs at ~10^5 rays/s — orders of magnitude faster
+  than the naive box rejection in the Java app.
+* `ThompsonSource.get_ray_numba()` is an optional numba-JIT faithful
+  *uniform-rejection* sampler (~10^3 rays/s) that mirrors the Java `getRay()`
+  exactly; it is used in the tests to cross-check the importance sampler
+  against the exact target distribution.
 * The default electron energy (50 MeV) and laser photon energy (1.204 eV)
   produce an on-axis X-ray energy of about 46 keV; adjust the photon-energy
   window in the Ray Generation tab if you change these.

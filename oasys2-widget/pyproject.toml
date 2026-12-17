@@ -24,6 +24,9 @@ dependencies = [
     "oasys2-shadow4",
 ]
 
+[project.optional-dependencies]
+numba = ["numba"]
+
 [project.entry-points."oasys2.addons"]
 COMPTON = "orangecontrib.compton"
 
