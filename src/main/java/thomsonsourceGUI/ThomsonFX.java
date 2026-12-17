@@ -702,6 +702,8 @@ public class ThomsonFX extends Application {
 
             HBox buttons = new HBox(8, calcButton, saveButton);
             buttons.setMaxWidth(Double.MAX_VALUE);
+            calcButton.setMaxWidth(Double.MAX_VALUE);
+            saveButton.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(calcButton, Priority.ALWAYS);
             HBox.setHgrow(saveButton, Priority.ALWAYS);
             HBox minMax = new HBox(6, new Label("Min value"), minField, minUnit,
