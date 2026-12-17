@@ -1,10 +1,9 @@
-# ThomsonSource project
+# ThomsonSource — OASYS 2.0 Compton source widget
 
-It calculates intensity, brilliance and polarization of the Thomson
-laser-electron source radiation and generates ray sets for use with the Shadow
-code.
+Python port of the laser-electron Compton (Thomson) X-ray source, packaged as an
+installable OASYS 2.0 / shadow4 source widget.
 
-## Build
+The widget lives in [`oasys2-widget/`](oasys2-widget/) — see its
+[README](oasys2-widget/README.md) for build and usage instructions.
 
-Requires JDK 26 or newer and Maven. Run `mvnw package` (or `mvn package`) to
-produce `target/ThomsonSource-3.1.jar`.
+Licensed under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)).

@@ -1,5 +1,12 @@
-/target/
-/build/
-/dist/
-/Compiled programs/
-/nbproject/
+# IDE / editor
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS
+.DS_Store
+Thumbs.db
