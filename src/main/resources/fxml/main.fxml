@@ -45,7 +45,7 @@
                 <Menu text="Calculation">
                     <items>
                         <MenuItem text="Brilliance..." onAction="#openBrilliance"/>
-                        <MenuItem text="Geometric factor..." onAction="#openGeometricFactor"/>
+                        <MenuItem text="Total flux..." onAction="#openGeometricFactor"/>
                         <MenuItem text="Polarization..." onAction="#openPolarization"/>
                     </items>
                 </Menu>

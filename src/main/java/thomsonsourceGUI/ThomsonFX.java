@@ -499,7 +499,7 @@ public class ThomsonFX extends Application {
     private void openCalcBox(CalcKind kind) {
         Stage box = new Stage();
         box.setTitle(calcBoxTitle(kind == CalcKind.BRILLIANCE ? "Brilliance box"
-                : kind == CalcKind.GEOMETRIC_FACTOR ? "Full flux box" : "Polarization box"));
+                : kind == CalcKind.GEOMETRIC_FACTOR ? "Total flux box" : "Polarization box"));
         box.setMinWidth(800);
         box.setMinHeight(500);
         CalcBox calc = new CalcBox(kind, box);
@@ -606,7 +606,7 @@ public class ThomsonFX extends Application {
             paramBox.getItems().addAll(shortLabels);
             paramBox.setPrefWidth(320);
             if (kind == CalcKind.GEOMETRIC_FACTOR) {
-                gfModeBox.getItems().addAll("Full flux", "Geometric factor");
+                gfModeBox.getItems().addAll("Total flux", "Geometric factor");
                 gfModeBox.getSelectionModel().select(0);
                 gfModeBox.setOnAction(e -> updateGfMode());
             }
@@ -647,12 +647,12 @@ public class ThomsonFX extends Application {
 
         /**
          * Updates the window and graph titles when the geometric-factor mode
-         * (full flux vs geometric factor) changes.
+         * (total flux vs geometric factor) changes.
          */
         private void updateGfMode() {
             boolean gf = gfModeBox.getSelectionModel().getSelectedIndex() == 1;
-            stage.setTitle(calcBoxTitle(gf ? "Geometric factor box" : "Full flux box"));
-            graphPane.setText(gf ? "Geometric factor" : "Full flux");
+            stage.setTitle(calcBoxTitle(gf ? "Geometric factor box" : "Total flux box"));
+            graphPane.setText(gf ? "Geometric factor" : "Total flux");
         }
 
         /**
@@ -664,7 +664,7 @@ public class ThomsonFX extends Application {
             return switch (kind) {
                 case BRILLIANCE -> "Spectral brilliance";
                 case GEOMETRIC_FACTOR ->
-                    gfModeBox.getSelectionModel().getSelectedIndex() == 1 ? "Geometric factor" : "Full flux";
+                    gfModeBox.getSelectionModel().getSelectedIndex() == 1 ? "Geometric factor" : "Total flux";
                 default -> "Polarization parameters";
             };
         }
@@ -673,7 +673,7 @@ public class ThomsonFX extends Application {
             if (kind == CalcKind.GEOMETRIC_FACTOR) {
                 return gfModeBox.getSelectionModel().getSelectedIndex() == 1
                         ? new String[]{"Geometric factor", "Approximate geometric factor"}
-                        : new String[]{"Full flux", "Approximate full flux"};
+                        : new String[]{"Total flux", "Approximate total flux"};
             } else if (kind == CalcKind.POLARIZATION) {
                 return new String[]{"\u03BE1", "\u03BE2", "\u03BE3", "polarization degree"};
             }
@@ -701,6 +701,9 @@ public class ThomsonFX extends Application {
             param.setPadding(new Insets(8));
 
             HBox buttons = new HBox(8, calcButton, saveButton);
+            buttons.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(calcButton, Priority.ALWAYS);
+            HBox.setHgrow(saveButton, Priority.ALWAYS);
             HBox minMax = new HBox(6, new Label("Min value"), minField, minUnit,
                     new Label("Max value"), maxField, maxUnit);
             if (kind == CalcKind.GEOMETRIC_FACTOR) {
@@ -716,9 +719,19 @@ public class ThomsonFX extends Application {
             param.add(progress, 1, 1);
 
             if (kind != CalcKind.GEOMETRIC_FACTOR) {
-                param.add(new HBox(6, new Label("Angle"), angleField, angleUnit,
-                        new Label("Azimuth"), azimuthField, azimuthUnit), 2, 0);
-                param.add(new HBox(6, new Label("Energy"), energyField, energyUnit), 2, 1);
+                GridPane obs = new GridPane();
+                obs.setHgap(6);
+                obs.setVgap(8);
+                obs.add(new Label("Angle"), 0, 0);
+                obs.add(angleField, 1, 0);
+                obs.add(angleUnit, 2, 0);
+                obs.add(new Label("Azimuth"), 3, 0);
+                obs.add(azimuthField, 4, 0);
+                obs.add(azimuthUnit, 5, 0);
+                obs.add(new Label("Energy"), 0, 1);
+                obs.add(energyField, 1, 1);
+                obs.add(energyUnit, 2, 1);
+                param.add(obs, 2, 0, 1, 2);
             }
 
             ColumnConstraints col0 = new ColumnConstraints();
@@ -734,6 +747,9 @@ public class ThomsonFX extends Application {
             graphPane = new TitledPane(graphTitle(), viewer);
             graphPane.setCollapsible(false);
             graphPane.setAnimated(false);
+            // Resize the chart with the window.
+            viewer.prefWidthProperty().bind(graphPane.widthProperty());
+            viewer.prefHeightProperty().bind(graphPane.heightProperty());
 
             VBox content = new VBox(8, paramPane, graphPane);
             content.setPadding(new Insets(8));
@@ -906,7 +922,7 @@ public class ThomsonFX extends Application {
         ts.calculateGeometricFactor();
         ts.calculateTotalFlux();
         return gfMode == 1 ? ts.getGeometricFactor()
-                : ts.getGeometricFactor() * ts.getTotalFlux() * 1e-15;
+                : ts.getGeometricFactor() * ts.getTotalFlux() * 1e-12;
     }
 
     private double approxGeometricFactor(double xp, int index, int gfMode, ThompsonSource ts) {
