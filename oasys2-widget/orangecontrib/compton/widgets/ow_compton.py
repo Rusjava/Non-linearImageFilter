@@ -14,11 +14,13 @@ from orangewidget import gui
 from orangewidget.settings import Setting
 from orangewidget.widget import Output
 
+from AnyQt.QtWidgets import QAction, QMessageBox
+
 from oasys2.widget import gui as oasysgui
 from oasys2.widget.widget import OWAction
 from oasys2.widget.util.widget_util import EmittingStream
 from oasys2.widget.gui import Styles
-from oasys2.canvas.util.canvas_util import add_widget_parameters_to_module, ShowTextDialog
+from oasys2.canvas.util.canvas_util import add_widget_parameters_to_module
 
 from orangecontrib.shadow4.util.shadow4_objects import ShadowData
 from orangecontrib.shadow4.widgets.gui.ow_generic_element import GenericElement
@@ -127,7 +129,12 @@ class OWCompton(GenericElement, TriggerToolsDecorator):
         button.setStyleSheet(Styles.button_blue)
         button = gui.button(button_box, self, "Reset Fields", callback=self.call_reset_settings)
         button.setStyleSheet(Styles.button_red)
-        button = gui.button(button_box, self, "Help", callback=self.show_help)
+
+        # Wire the standard OWWidget "?" (lower-left) button and the canvas
+        # context-menu "Help" entry to show this widget's help text.
+        help_action = self.findChild(QAction, "action-help")
+        if help_action is not None:
+            help_action.triggered.connect(self.show_help)
 
         self.controlArea.setFixedWidth(self.CONTROL_AREA_WIDTH)
 
@@ -232,7 +239,7 @@ class OWCompton(GenericElement, TriggerToolsDecorator):
     # ------------------------------------------------------------------ #
 
     def show_help(self):
-        ShowTextDialog.show_text("Compton Source Help", self.HELP_TEXT)
+        QMessageBox.information(self, "Compton Source Help", self.HELP_TEXT)
 
     def get_lightsource(self):
         try:
