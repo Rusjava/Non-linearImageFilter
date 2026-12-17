@@ -14,8 +14,6 @@ from orangewidget import gui
 from orangewidget.settings import Setting
 from orangewidget.widget import Output
 
-from AnyQt.QtWidgets import QAction, QMessageBox
-
 from oasys2.widget import gui as oasysgui
 from oasys2.widget.widget import OWAction
 from oasys2.widget.util.widget_util import EmittingStream
@@ -35,6 +33,11 @@ from compton.compton_light_source import ComptonLightSource
 from compton.electron_bunch import E
 
 
+# Help page resolved by the canvas "?" button / context-menu "Help" via the
+# orange.canvas.help entry point in help_provider.py.
+HELP_REF = "compton.html"
+
+
 class OWCompton(GenericElement, TriggerToolsDecorator):
     name = "Compton Source"
     description = "Shadow Source: Laser-Electron Compton (Thomson) Source"
@@ -47,27 +50,6 @@ class OWCompton(GenericElement, TriggerToolsDecorator):
     class Outputs:
         shadow_data = Output("Shadow Data", ShadowData, default=True, auto_summary=False)
         trigger = TriggerToolsDecorator.get_trigger_output()
-
-    HELP_TEXT = (
-        "Compton (laser-electron Thomson) X-ray source.\n\n"
-        "The source scatters a focused laser pulse off a relativistic electron "
-        "bunch, producing a quasi-monochromatic, collimated X-ray beam. The "
-        "on-axis photon energy is set by the electron energy (MeV), the laser "
-        "photon energy (eV) and the crossing angle (deg).\n\n"
-        "To generate rays:\n"
-        "  1. Set the electron-bunch and laser parameters on the Electron Beam "
-        "and Laser tabs.\n"
-        "  2. On the Ray Generation tab, set the photon-energy window around the "
-        "on-axis scattered energy. For the default 50 MeV / 1.204 eV source the "
-        "on-axis energy is about 46 keV, so e.g. 44-48 keV works well. A window "
-        "far from the resonance makes generation very slow or empty.\n"
-        "  3. Optionally enable 'Emittance spread' to account for the electron "
-        "transverse momentum spread (this slightly broadens and shifts the "
-        "spectrum).\n"
-        "  4. Click 'Run Shadow4/Source'.\n\n"
-        "The output is a ShadowData/S4Beam that can be written to HDF5 with the "
-        "Shadow4 File Writer or traced through shadow4 optical elements."
-    )
 
     # ------------------------------------------------------------------ #
     # Monte Carlo                                                        #
@@ -129,12 +111,6 @@ class OWCompton(GenericElement, TriggerToolsDecorator):
         button.setStyleSheet(Styles.button_blue)
         button = gui.button(button_box, self, "Reset Fields", callback=self.call_reset_settings)
         button.setStyleSheet(Styles.button_red)
-
-        # Wire the standard OWWidget "?" (lower-left) button and the canvas
-        # context-menu "Help" entry to show this widget's help text.
-        help_action = self.findChild(QAction, "action-help")
-        if help_action is not None:
-            help_action.triggered.connect(self.show_help)
 
         self.controlArea.setFixedWidth(self.CONTROL_AREA_WIDTH)
 
@@ -237,9 +213,6 @@ class OWCompton(GenericElement, TriggerToolsDecorator):
     # ------------------------------------------------------------------ #
     # light source                                                       #
     # ------------------------------------------------------------------ #
-
-    def show_help(self):
-        QMessageBox.information(self, "Compton Source Help", self.HELP_TEXT)
 
     def get_lightsource(self):
         try:

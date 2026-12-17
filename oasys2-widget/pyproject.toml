@@ -33,8 +33,11 @@ COMPTON = "orangecontrib.compton"
 [project.entry-points."oasys2.widgets"]
 "Compton Sources" = "orangecontrib.compton.widgets"
 
+[project.entry-points."orange.canvas.help"]
+html-simple = "orangecontrib.compton.widgets.help_provider:HELP_LOCATIONS"
+
 [tool.setuptools.packages.find]
 include = ["compton*", "orangecontrib*"]
 
 [tool.setuptools.package-data]
-"orangecontrib.compton.widgets" = ["icons/*.png"]
+"orangecontrib.compton.widgets" = ["icons/*.png", "help/*.html"]
