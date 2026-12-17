@@ -713,10 +713,10 @@ public class ThomsonFX extends Application {
             }
 
             param.add(paramBox, 0, 0);
-            param.add(buttons, 1, 0);
             param.add(minMax, 0, 1);
             progress.setMaxWidth(Double.MAX_VALUE);
-            param.add(progress, 1, 1);
+            // Stack the buttons above the progress bar so they share the same width.
+            param.add(new VBox(8, buttons, progress), 1, 0, 1, 2);
 
             if (kind != CalcKind.GEOMETRIC_FACTOR) {
                 GridPane obs = new GridPane();
@@ -825,11 +825,7 @@ public class ThomsonFX extends Application {
                 JFreeChart chart = ChartUtils.createLineChart(
                         ChartUtils.createLineDataset(chartParam, keys()),
                         labels[index], rangeLabel());
-                if (kind == CalcKind.POLARIZATION) {
-                    // Stokes parameters range from -1 to 1; keep the full range
-                    // so parameters close to zero remain visible.
-                    chart.getXYPlot().getRangeAxis().setRange(-1.0, 1.0);
-                }
+                applyChartRange(chart);
                 viewer.setChart(chart);
                 saveButton.setDisable(false);
                 calcButton.setText("Calculate");
@@ -865,10 +861,31 @@ public class ThomsonFX extends Application {
             JFreeChart chart = ChartUtils.createLineChart(
                     ChartUtils.createLineDataset(chartParam, keys()),
                     labels[paramBox.getSelectionModel().getSelectedIndex()], rangeLabel());
-            if (kind == CalcKind.POLARIZATION) {
-                chart.getXYPlot().getRangeAxis().setRange(-1.0, 1.0);
-            }
+            applyChartRange(chart);
             viewer.setChart(chart);
+        }
+
+        /**
+         * Sets the range-axis bounds so that all series (e.g. the precise and
+         * approximate curves) are fully visible. Polarization Stokes parameters
+         * are fixed to [-1, 1]; other quantities span the computed data range
+         * with a small margin.
+         *
+         * @param chart the chart whose range axis to configure
+         */
+        private void applyChartRange(JFreeChart chart) {
+            if (kind == CalcKind.POLARIZATION) {
+                // Stokes parameters range from -1 to 1; keep the full range
+                // so parameters close to zero remain visible.
+                chart.getXYPlot().getRangeAxis().setRange(-1.0, 1.0);
+            } else {
+                double lo = chartParam.getUMin();
+                double hi = chartParam.getUMax();
+                if (Double.isFinite(lo) && Double.isFinite(hi) && hi > lo) {
+                    double span = hi - lo;
+                    chart.getXYPlot().getRangeAxis().setRange(lo - 0.05 * span, hi + 0.05 * span);
+                }
+            }
         }
 
         private void save() {
