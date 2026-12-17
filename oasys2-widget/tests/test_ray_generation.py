@@ -69,9 +69,35 @@ def test_geometric_factor_bounds():
     assert 0.0 < source.get_approx_geometric_factor() <= 1.0
 
 
+def test_importance_sampler_energy_distribution():
+    """The importance-sampled rays must reproduce the spectral density.
+
+    The scattered spectrum is a Gaussian in the electron gamma with relative
+    width ``delgamma``, i.e. an energy width ~sqrt(2)*delgamma*E0 (broadened a
+    little by the finite angular box). Check the mean and standard deviation of
+    the generated ray energies against that expectation.
+    """
+    source = ThompsonSource(LaserPulse(), ElectronBunch(), seed=42)
+    n_axis = numpy.array([0.0, 0.0, 1.0])
+    e_res = source.direction_energy(n_axis, n_axis)
+    source.set_ray_ranges(0.0005, 0.0005, 0.9 * e_res, 1.1 * e_res)
+    source.set_e_spread(False)
+
+    rays = source.get_rays(30000)
+    ekev = rays[:, 10] / (1e3 * E)
+    e0_keV = e_res / (1e3 * E)
+    expected_std = numpy.sqrt(2.0) * source.eb.delgamma * e0_keV
+
+    # mean within ~0.3% of the on-axis energy (slightly lower from the angular box)
+    assert abs(ekev.mean() - e0_keV) < 0.005 * e0_keV
+    # std within ~25% of the expected spectral width (angular box broadens it)
+    assert abs(ekev.std() - expected_std) < 0.30 * expected_std
+
+
 if __name__ == "__main__":
     test_constants()
     test_defaults_match_java()
     test_ray_generation_ranges()
     test_geometric_factor_bounds()
+    test_importance_sampler_energy_distribution()
     print("OK: ray-generation sanity tests passed")

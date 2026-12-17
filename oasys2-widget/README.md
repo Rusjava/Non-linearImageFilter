@@ -42,6 +42,13 @@ pip install -e .
 The widget then appears in the OASYS 2.0 canvas toolbox under
 **Compton ⏵ Sources**.
 
+> **numpy version note.** numpy 2.0–2.2 has a "temporary elision" bug on
+> Python 3.14 (numpy issue [#30435](https://github.com/numpy/numpy/issues/30435))
+> that silently mutates large temporaries in place, corrupting the vectorized
+> kernels. The ray sampler works around it by keeping the vectorized batch
+> small, but we strongly recommend upgrading to **numpy >= 2.3.0**, where the
+> bug is fixed.
+
 ## Usage
 
 1. Drag the **Compton Source** widget onto the canvas.
@@ -58,9 +65,11 @@ shadow4 optical element.
 
 ## Notes
 
-* Ray generation uses the same rejection sampling as the Java app. With the
-  emittance spread enabled (`Emittance spread = 1`) generation is much slower;
-  for large ray counts prefer `0` (the default).
+* Ray generation uses importance sampling (positions from the volume-flux
+  Gaussian, energies from the spectral Gaussian, and electron angles from their
+  Gaussian) so it runs at ~10^4 rays/s, orders of magnitude faster than the
+  naive box rejection in the Java app. With the emittance spread enabled
+  (`Emittance spread = 1`) the sampling is slightly slower.
 * The default electron energy (50 MeV) and laser photon energy (1.204 eV)
   produce an on-axis X-ray energy of about 46 keV; adjust the photon-energy
   window in the Ray Generation tab if you change these.

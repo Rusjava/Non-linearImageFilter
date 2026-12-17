@@ -452,11 +452,24 @@ class ThompsonSource:
 
     def get_polarization(self, ksi_vector):
         ksi_vector = numpy.asarray(ksi_vector, dtype=float)
+        # SHADOW4 stores the E-fields in the left-handed basis (u_s, u_p, v) with
+        # u_p = u_s x v, so its Stokes parameters (S4Beam columns 31-33) are
+        #   S1 = |Es|^2 - |Ep|^2,  S2 = -2 Re(Es Ep*),  S3 = 2 Im(Es Ep*).
+        # The Java getPolarization() emits a Jones vector (e1, e2) whose read-back
+        # under that convention gives (S1, S2) = (-ksi1, -ksi2); negating ksi1 and
+        # ksi2 (S3 is unchanged) makes the stored E-fields reproduce the input
+        # Stokes exactly when read back by shadow4.
+        ksi_vector = numpy.array([-ksi_vector[0], -ksi_vector[1], ksi_vector[2]], dtype=float)
         pol = numpy.zeros(4)
         phase1 = numpy.exp(1j * self._rng.random() * 2 * numpy.pi)
         phase2 = numpy.exp(1j * self._rng.random() * 2 * numpy.pi)
         p = numpy.sqrt(ksi_vector[0] ** 2 + ksi_vector[1] ** 2 + ksi_vector[2] ** 2)
-        p = min(p, 1.0)
+        if p > 1.0:
+            # A numerically overshooting degree of polarization: renormalize the
+            # Stokes vector so that p <= 1 (the Java code only clamped p, which
+            # leaves ksi1 < -p and produces a negative radicand below).
+            ksi_vector = ksi_vector / p
+            p = 1.0
         if ksi_vector[0] == -p:
             pol[0] = numpy.sqrt((1 - ksi_vector[0]) / 2)
             pol[1] = numpy.sqrt((1 + ksi_vector[0]) / 2)
@@ -569,14 +582,14 @@ class ThompsonSource:
         ac = self._gamma_ac()
         koef = 2.0 * (1.0 + csphi) * self.lp.photonenergy / e - th2
         gamma = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
-        gamma2 = gamma * gamma
+        gamma2 = numpy.square(gamma)
         g_e = self.eb.gamma
         res = self.total_flux * e * 1.5 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
-            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
-            / (1.0 + gamma2 * th2 + 4.0 * ac * g_e) ** 2 \
+            * self.lp.photonenergy / numpy.square(e) * (g_e ** 5) \
+            / numpy.square(1.0 + gamma2 * th2 + 4.0 * ac * g_e) \
             / (1.0 + 2.0 * gamma * ac) \
-            * (1.0 + ((1.0 - gamma2 * th2) / (1.0 + gamma2 * th2)) ** 2) \
-            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+            * (1.0 + numpy.square((1.0 - gamma2 * th2) / (1.0 + gamma2 * th2))) \
+            * numpy.exp(-numpy.square((gamma - g_e) / self.eb.delgamma / g_e))
         return numpy.where(numpy.isfinite(res), res, 0.0)
 
     def _direction_frequency_polarization_no_spread_vec(self, n, v, e):
@@ -586,12 +599,12 @@ class ThompsonSource:
         ac = self._gamma_ac()
         koef = 2.0 * (1.0 + csphi) * self.lp.photonenergy / e - th
         gamma = (2.0 * ac + numpy.sqrt(4.0 * ac * ac + koef)) / koef
-        gamma2 = gamma * gamma
+        gamma2 = numpy.square(gamma)
         g_e = self.eb.gamma
         m11 = self.total_flux * e * 3.0 / numpy.pi ** 1.5 / self.eb.delgamma / g_e \
-            * self.lp.photonenergy / e ** 2 * g_e ** 5 \
-            / (1.0 + gamma2 * th + 4.0 * ac * g_e) ** 2 / (1.0 + 2.0 * gamma * ac) \
-            * numpy.exp(-((gamma - g_e) / self.eb.delgamma / g_e) ** 2)
+            * self.lp.photonenergy / numpy.square(e) * (g_e ** 5) \
+            / numpy.square(1.0 + gamma2 * th + 4.0 * ac * g_e) / (1.0 + 2.0 * gamma * ac) \
+            * numpy.exp(-numpy.square((gamma - g_e) / self.eb.delgamma / g_e))
         mlt = (1.0 - gamma2 * th) / (1.0 + gamma2 * th)
         m12 = m11 * mlt
         m22 = m12 * mlt
@@ -600,10 +613,10 @@ class ThompsonSource:
         nz = norm != 0.0
         cs = numpy.where(nz, (v[:, 0] - n[:, 0] * vn) / numpy.where(nz, norm, 1.0), 1.0)
         sn = numpy.where(nz, (n[:, 1] * v[:, 2] - n[:, 2] * v[:, 1]) / numpy.where(nz, norm, 1.0), 0.0)
-        cs2 = 2.0 * cs * cs - 1.0
+        cs2 = 2.0 * numpy.square(cs) - 1.0
         sn2 = 2.0 * sn * cs
-        cs2cs2 = cs2 * cs2
-        sn2sn2 = sn2 * sn2
+        cs2cs2 = numpy.square(cs2)
+        sn2sn2 = numpy.square(sn2)
         cs2sn2 = sn2 * cs2
         pol = self.lp.get_polarization()
         res = numpy.empty((e.shape[0], self.NUMBER_OF_POL_PARAM))
@@ -617,12 +630,51 @@ class ThompsonSource:
         res[bad, :] = 0.0
         return res
 
+    def _volume_flux_gaussian_params(self):
+        """Return ``(mu, A)`` of the Gaussian approximation ``exp(-(r-mu)^T A (r-mu))``
+        to ``volume_flux(r)``.
+
+        ``A`` is the precision matrix (half the inverse covariance) and ``mu`` the
+        mean. The volume-flux kernel is a Gaussian in the tilted laser/electron
+        overlap coordinates; the z-dependence of the widths (betatron / Rayleigh
+        divergence) is negligible over the bunch and is handled by the rejection
+        step. ``mu`` is returned for the default zero shift/delay as the origin.
+        """
+        eb, lp = self.eb, self.lp
+        xw2 = eb.get_x_width2(0.0)
+        yw2 = eb.get_y_width2(0.0)
+        lw2 = lp.get_width2(0.0)
+        length = numpy.sqrt(lp.length * lp.length + eb.length * eb.length)
+        sn = lp.direction[1]
+        cs = lp.direction[2]
+        x0, y0, z0 = eb.shift[0], eb.shift[1], eb.shift[2]
+        delay = lp.delay
+
+        # Precision matrix A (quadratic part of K). r = (x, y, z).
+        A = numpy.zeros((3, 3))
+        A[0, 0] = 1.0 / xw2 + 1.0 / lw2
+        A[1, 1] = sn * sn / length ** 2 + 1.0 / yw2 + cs * cs / lw2
+        A[2, 2] = (1.0 + cs) ** 2 / length ** 2 + sn * sn / lw2
+        A[1, 2] = A[2, 1] = (1.0 + cs) * sn / length ** 2 - sn * cs / lw2
+
+        # Linear part: K = ... - 2 b^T r, with mu = A^-1 b.
+        b = numpy.zeros(3)
+        b[0] = x0 / xw2
+        b[1] = sn * (z0 + delay) / length ** 2 + y0 / yw2
+        b[2] = (1.0 + cs) * (z0 + delay) / length ** 2
+
+        mu = numpy.linalg.solve(A, b)
+        return mu, A
+
     def get_rays(self, nrays):
         """Return an ``(nrays, 18)`` array of rays in SI units.
 
-        This is a vectorized rejection sampler producing the *same statistical
-        distribution* as repeated calls to :meth:`get_ray`, but many times
-        faster. The 18-column layout and the ``partial_flux`` /
+        This is a vectorized *importance-sampled* rejection sampler producing the
+        same statistical distribution as repeated calls to :meth:`get_ray`, but
+        orders of magnitude faster: positions are proposed from the volume-flux
+        Gaussian, energies from the on-axis spectral Gaussian, and (with emittance
+        spread) electron angles from their Gaussian, so the acceptance ratio stays
+        of order one instead of ~1e-4. The 18-column layout and the
         ``montecarlo_counter`` accumulation match :meth:`get_ray`.
         """
         nrays = int(nrays)
@@ -648,37 +700,50 @@ class ThompsonSource:
         if not (prob0 > 0):
             return out
 
-        wx = max(eb.get_x_width(0.0), lp.get_width(0.0))
-        wy = max(eb.get_y_width(0.0), lp.get_width(0.0))
-        wz = max(eb.length, lp.length)
-        rng = self._rng
+        # Proposal parameters.
+        mu, A = self._volume_flux_gaussian_params()
+        Sigma = numpy.linalg.inv(A) / 2.0
+        L = numpy.linalg.cholesky(Sigma)
+        sigma_E = 2.0 * eb.delgamma * e_max
+        sigma_vx = eb.get_x_spread() / self.SQRT2
+        sigma_vy = eb.get_y_spread() / self.SQRT2
+        # Safety factor on the rejection reference to absorb the (small) variation
+        # of the slowly-varying prefactors that multiply the Gaussian kernels.
+        SAFETY = 1.2
 
+        rng = self._rng
         total_sum = 0.0
         total_iter = 0
         filled = 0
+        # Cap the batch size: numpy 2.0-2.2 has a "temporary elision" bug on
+        # Python 3.14 (numpy#30435) that silently mutates large temporaries in
+        # place, corrupting the vectorized kernels. Small batches stay clear of it.
+        MAX_BATCH = 10000
         while filled < nrays:
-            batch = nrays
-            x = MULT * (2 * rng.random(batch) - 1) * wx
-            y = MULT * (2 * rng.random(batch) - 1) * wy
-            z = MULT * (2 * rng.random(batch) - 1) * wz
+            batch = min(nrays, MAX_BATCH)
+            # positions from the volume-flux Gaussian
+            r = mu + rng.standard_normal((batch, 3)) @ L.T
+            x = r[:, 0]
+            y = r[:, 1]
+            z = r[:, 2]
+            # energies from the on-axis spectral Gaussian
+            en = e_max + sigma_E * rng.standard_normal(batch)
+            # angles uniform in the (tiny) ray box
             ax = self.ray_x_angle_range * (2 * rng.random(batch) - 1)
             ay = self.ray_y_angle_range * (2 * rng.random(batch) - 1)
-            en = rng.random(batch) * (self.max_energy - self.min_energy) + self.min_energy
-
             n_phys = numpy.stack([ax, ay, numpy.ones(batch)], axis=1)
             n_phys /= numpy.linalg.norm(n_phys, axis=1, keepdims=True)
 
             if self.e_spread:
-                thetax = MULT * eb.get_x_spread() * (2 * rng.random(batch) - 1)
-                thetay = MULT * eb.get_y_spread() * (2 * rng.random(batch) - 1)
+                thetax = sigma_vx * rng.standard_normal(batch)
+                thetay = sigma_vy * rng.standard_normal(batch)
                 v = numpy.stack([thetax, thetay, numpy.sqrt(1 - thetax ** 2 - thetay ** 2)], axis=1)
             else:
                 thetax = numpy.zeros(batch)
                 thetay = numpy.zeros(batch)
                 v = numpy.tile(v_axis, (batch, 1))
 
-            r = numpy.stack([x, y, z], axis=1)
-            vflux = self.volume_flux(r[:, 0], r[:, 1], r[:, 2])
+            vflux = self.volume_flux(x, y, z)
             if self.ksi is None:
                 pol0 = self._direction_frequency_polarization_no_spread_vec(n_phys, v, en)[:, 0] * vflux
             else:
@@ -689,10 +754,25 @@ class ThompsonSource:
             else:
                 prob = pol0 / en
 
-            finite = numpy.isfinite(prob)
-            total_sum += float(prob[finite].sum())
+            # Importance-sampling corrections: multiply the acceptance ratio by
+            # q(proposal at reference) / q(proposal at sample). The exponents are
+            # clipped so that far-tail proposals (which are rejected anyway and
+            # whose weight is zero) cannot overflow and produce 0 * inf = NaN.
+            dr = r - mu
+            corr_r = numpy.exp(numpy.minimum(numpy.sum((dr @ A) * dr, axis=1), 700.0))
+            corr_E = numpy.exp(numpy.minimum((en - e_max) ** 2 / (2.0 * sigma_E ** 2), 700.0))
+            if self.e_spread:
+                corr_v = numpy.exp(numpy.minimum(thetax ** 2 / (2.0 * sigma_vx ** 2)
+                                                + thetay ** 2 / (2.0 * sigma_vy ** 2), 700.0))
+            else:
+                corr_v = 1.0
+
+            in_range = (en >= self.min_energy) & (en <= self.max_energy)
+            finite = numpy.isfinite(prob) & in_range & numpy.all(numpy.isfinite(r), axis=1)
+            total_sum += float((prob * corr_r * corr_E * corr_v)[finite].sum())
             total_iter += batch
-            accept = finite & (prob / prob0 >= rng.random(batch))
+            ratio = (prob / prob0) * corr_r * corr_E * corr_v / SAFETY
+            accept = finite & (ratio >= rng.random(batch))
             inds = numpy.nonzero(accept)[0]
             take = inds[:nrays - filled]
 
